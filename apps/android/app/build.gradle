@@ -1,0 +1,162 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    id 'com.android.compose.screenshot' version '0.0.1-alpha15'
+}
+android {
+    namespace 'local.youyu.xiaozhang'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId 'youyu.lingxia'
+        minSdk 26
+        targetSdk 36
+        versionCode 63
+        versionName '1.0.0'
+        javaCompileOptions.annotationProcessorOptions.arguments += ['room.schemaLocation': file('schemas').absolutePath]
+    }
+    def localDebugStore = rootProject.file('../../.local/android-user/debug.keystore')
+    if (localDebugStore.exists()) {
+        signingConfigs.debug.storeFile = localDebugStore
+    }
+    def releaseDir = rootProject.file('../../.local/release')
+    def releasePropsFile = new File(releaseDir, 'signing.properties')
+    def releaseProps = new Properties()
+    if (releasePropsFile.exists()) {
+        releasePropsFile.withInputStream { releaseProps.load(it) }
+    }
+    // Environment overrides and the local properties file use the same four Android signing options.
+    def releaseOptions = ['STORE_FILE', 'STORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD'].collectEntries { option ->
+        def (group, field) = option.toLowerCase(Locale.ROOT).split('_')
+        def name = group + field.capitalize()
+        [(name): System.getenv("YOUYU_RELEASE_${option}") ?: releaseProps.getProperty(name)]
+    }
+    if (releaseOptions.values().every { it }) {
+        def keystore = releaseDir.toPath().resolve(releaseOptions.storeFile).toFile()
+        if (!keystore.isFile()) throw new GradleException('Configured release keystore is missing.')
+        releaseOptions.storeFile = keystore
+        def config = signingConfigs.create('release')
+        releaseOptions.each { name, value -> config."${name}" = value }
+        config.enableV1Signing = true
+        config.enableV2Signing = true
+        config.enableV3Signing = true
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.findByName('release')
+        }
+    }
+    buildFeatures { compose true }
+    lint { checkReleaseBuilds false }
+    testOptions { unitTests.includeAndroidResources = true }
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+kotlin.compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+configurations { androidTestRuntime }
+dependencies {
+    implementation 'androidx.room:room-runtime:2.7.2'
+    annotationProcessor 'androidx.room:room-compiler:2.7.2'
+    androidTestRuntime 'org.robolectric:android-all-instrumented:15-robolectric-13954326-i7@jar'
+    implementation platform('androidx.compose:compose-bom:2025.10.01')
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.foundation:foundation'
+    testImplementation platform('androidx.compose:compose-bom:2025.10.01')
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16.1'
+    screenshotTestImplementation platform('androidx.compose:compose-bom:2025.10.01')
+    screenshotTestImplementation 'androidx.compose.ui:ui-tooling'
+    screenshotTestImplementation 'com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha15'
+}
+
+def hostSdk = rootProject.file('../../.local/robolectric-sdk')
+def prepareHostSdk = tasks.register('prepareHostSdk', Copy) {
+    from configurations.androidTestRuntime
+    into hostSdk
+}
+tasks.withType(Test).matching { it.name.endsWith('UnitTest') }.configureEach {
+    // Robolectric UI suites launch separate Application instances with their own ledger files.
+    // Isolate class-scoped AndroidViewModel factories and native SQLite handles between suites.
+    forkEvery = 1
+    if (hostSdk.exists() || gradle.startParameter.offline) {
+        dependsOn prepareHostSdk
+        systemProperty 'robolectric.offline', 'true'
+        systemProperty 'robolectric.dependency.dir', hostSdk.absolutePath
+    }
+    if (project.hasProperty('planRun')) {
+        def run = project.property('planRun')
+        def phase = project.property('planPhase')
+        if (!(run ==~ /[A-Za-z0-9_-]+/) || !(phase in ['create','delete','restore'])) throw new GradleException('Invalid plan run')
+        systemProperty 'youyu.plan.dir', rootProject.file("../../.local/p6-calendar/${run}").absolutePath
+        systemProperty 'youyu.plan.phase', phase
+        include '**/PlanJourneyTest.class'
+    } else {
+        exclude '**/PlanJourneyTest*'
+    }
+    if (project.hasProperty('budgetRun')) {
+        def runId = project.property('budgetRun')
+        if (!(runId ==~ /[0-9a-f]{32}/)) throw new GradleException('Invalid budget run ID')
+        systemProperty 'youyu.budget.dir', rootProject.file("../../.local/p4-budget-restart/${runId}").absolutePath
+        systemProperty 'youyu.budget.phase', project.property('budgetPhase')
+    } else {
+        exclude '**/BudgetRestartTest*'
+    }
+    if (project.hasProperty('filesRun')) {
+        def id = project.property('filesRun')
+        def phase = project.property('filesPhase')
+        if (!(id ==~ /[0-9a-f]{32}/) || !(phase in ['create','reopen'])) throw new GradleException('Invalid file run')
+        systemProperty 'youyu.files.dir', rootProject.file("../../.local/p4-files-restart/${id}").absolutePath
+        systemProperty 'youyu.files.phase', phase
+    } else {
+        exclude '**/FileRestartTest*'
+    }
+    if (project.hasProperty('installmentRun')) {
+        def id = project.property('installmentRun')
+        def phase = project.property('installmentPhase')
+        if (!(id ==~ /[0-9a-f]{32}/) || !(phase in ['create','reopen'])) throw new GradleException('Invalid installment run')
+        systemProperty 'youyu.installment.dir', rootProject.file("../../.local/p4-installment-restart/${id}").absolutePath
+        systemProperty 'youyu.installment.phase', phase
+    } else {
+        exclude '**/InstallmentRestartTest*'
+    }
+    if (project.hasProperty('moneyRun')) {
+        def runId = project.property('moneyRun')
+        def phase = project.property('moneyPhase')
+        if (!(runId ==~ /[0-9a-f]{32}/) || !(phase in ['create', 'reopen'])) throw new GradleException('Invalid repayment test run')
+        systemProperty 'youyu.money.dir', rootProject.file("../../.local/p4-money-restart/${runId}").absolutePath
+        systemProperty 'youyu.money.phase', phase
+    }
+    if (project.hasProperty('p3RestartRun')) {
+        def runId = project.property('p3RestartRun')
+        if (!(runId ==~ /[0-9a-f]{32}/)) throw new GradleException('Invalid restart run ID')
+        systemProperty 'youyu.restart.dir', rootProject.file("../../.local/p3-restart/${runId}").absolutePath
+        systemProperty 'youyu.restart.phase', project.property('p3RestartPhase')
+    } else {
+        exclude '**/ProcessRestartTest*'
+    }
+}
+
+// Layoutlib on Windows needs relative native resource paths in this workspace.
+// Reuse the screenshot plugin's compiled previews and runtime inputs.
+tasks.register('renderP2Layouts', JavaExec) {
+    def screenshotTask = tasks.named('updateDebugScreenshotTest')
+    dependsOn { screenshotTask.get().taskDependencies.getDependencies(screenshotTask.get()) }
+    def engine = screenshotTask.get().testEngineInput
+    classpath(engine.layoutlibClassPath)
+    mainClass = rootProject.file('../../tools/android-qa/RenderLayouts.java').absolutePath
+    workingDir projectDir
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true'
+    doFirst {
+        def config = new File(temporaryDir, 'layout.properties')
+        com.android.compose.screenshot.tasks.PreviewScreenshotTestEngineInputKt.saveToPropertiesFile(engine, config)
+        args project.relativePath(config), '../../../.local/p2-preview-replay'
+    }
+}

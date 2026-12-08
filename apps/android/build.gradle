@@ -1,0 +1,11 @@
+plugins {
+    id 'com.android.application' version '9.2.1' apply false
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10' apply false
+}
+tasks.wrapper {
+    distributionUrl = 'https://repo.gradle.org/artifactory/github-downloads-proxy-cache/gradle/gradle-distributions/releases/download/v9.9.1/gradle-9.9.1-bin.zip'
+    distributionSha256Sum = 'd8a18a7a841dd5df825d35a685fad6f2d7f12ac0c280e57b67c27b4a520ba228'
+}
+subprojects {
+    dependencyLocking { lockAllConfigurations() }
+}

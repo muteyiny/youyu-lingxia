@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 冷启动窗口（Android 8–11）：纸色底，中央「叠放卡片」标志 96dp。深色时 @color/paper 自动取夜读纸。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/paper"/>
+    <item android:drawable="@drawable/brand_mark" android:gravity="center" android:width="96dp" android:height="96dp"/>
+</layer-list>

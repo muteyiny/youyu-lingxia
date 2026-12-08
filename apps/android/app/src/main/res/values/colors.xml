@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 有余灵匣流光浅色令牌，与 ui/PaperTokens.kt 对齐 -->
+<resources>
+    <color name="paper">#ECF2F9</color>
+    <color name="paper_2">#FFFFFF</color>
+    <color name="paper_3">#E2EBF6</color>
+    <color name="line">#DCE6F2</color>
+    <color name="line_strong">#CBD5E1</color>
+    <color name="ink">#0F172A</color>
+    <color name="ink_2">#475569</color>
+    <color name="ink_3">#64748B</color>
+    <color name="cocoa">#2563EB</color>
+    <color name="sage">#059669</color>
+    <color name="coral">#E11D48</color>
+    <color name="launcher_paper">#E7F1FF</color>
+</resources>

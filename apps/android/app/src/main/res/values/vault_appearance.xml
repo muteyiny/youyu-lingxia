@@ -1,0 +1,22 @@
+<resources>
+    <attr name="vaultFieldSurface" format="color"/>
+    <attr name="vaultLine" format="color"/>
+    <attr name="vaultLineDisabled" format="color"/>
+    <style name="VaultWhite">
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#222222</item>
+        <item name="android:textColorSecondary">#515151</item>
+        <item name="android:textColorHint">#666666</item>
+        <item name="vaultFieldSurface">#FFFFFF</item><item name="vaultLine">#BDBDBD</item><item name="vaultLineDisabled">#73BDBDBD</item>
+    </style>
+    <style name="VaultDark">
+        <item name="android:colorBackground">#1D1A16</item>
+        <item name="android:textColorPrimary">#EFE6D8</item>
+        <item name="android:textColorSecondary">#C1B4A2</item>
+        <item name="android:textColorHint">#9A8C79</item>
+        <item name="android:colorPrimary">#D8B18C</item>
+        <item name="android:colorAccent">#D8B18C</item>
+        <item name="android:colorControlActivated">#D8B18C</item>
+        <item name="vaultFieldSurface">#26221D</item><item name="vaultLine">#514737</item><item name="vaultLineDisabled">#73514737</item>
+    </style>
+</resources>

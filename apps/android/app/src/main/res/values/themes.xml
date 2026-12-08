@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主应用窗口：冰川极光浅底消除冷启动闪白，采用系统默认无衬线字体。深色见 values-night。 -->
+    <style name="Base.Youyu" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_paper</item>
+        <item name="android:colorBackground">@color/paper</item>
+        <item name="android:colorPrimary">@color/cocoa</item>
+        <item name="android:colorAccent">@color/cocoa</item>
+        <item name="android:colorControlActivated">@color/cocoa</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/ink_2</item>
+        <item name="android:textColorHint">@color/ink_3</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Theme.Youyu" parent="Base.Youyu"/>
+
+    <!-- 密码库与填充页：读取账本设置后应用浅色风格或深色。 -->
+    <style name="Theme.Youyu.Vault" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="vaultFieldSurface">#FFFFFF</item>
+        <item name="vaultLine">#CBD5E1</item>
+        <item name="vaultLineDisabled">#73CBD5E1</item>
+        <item name="android:textColorHint">@color/vault_ink_3</item>
+        <item name="android:windowBackground">@color/vault_paper</item>
+        <item name="android:colorBackground">@color/vault_paper</item>
+        <item name="android:colorPrimary">@color/vault_cocoa</item>
+        <item name="android:colorAccent">@color/vault_cocoa</item>
+        <item name="android:colorControlActivated">@color/vault_cocoa</item>
+        <item name="android:textColorPrimary">@color/vault_ink</item>
+        <item name="android:textColorSecondary">@color/vault_ink_2</item>
+        <item name="android:buttonStyle">@style/Vault.Button</item>
+        <item name="android:editTextStyle">@style/Vault.Field</item>
+        <item name="android:textViewStyle">@style/Vault.Text</item>
+    </style>
+
+    <style name="Vault.Button" parent="android:Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/vault_button</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+    <style name="Vault.Field" parent="android:Widget.Material.EditText">
+        <item name="android:background">@drawable/vault_field</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textColorHint">?android:attr/textColorHint</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="Vault.Text" parent="android:Widget.Material.TextView">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:lineSpacingExtra">3sp</item>
+    </style>
+
+    <color name="vault_paper">#ECF2F9</color>
+    <color name="vault_ink">#0F172A</color>
+    <color name="vault_ink_2">#475569</color>
+    <color name="vault_ink_3">#64748B</color>
+    <color name="vault_cocoa">#2563EB</color>
+</resources>

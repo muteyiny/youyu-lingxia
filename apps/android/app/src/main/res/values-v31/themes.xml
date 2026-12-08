@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ 系统启动页（P7.5-06，平台属性，无需 core-splashscreen）：纸色底、「叠放卡片」标志，随后进入应用 -->
+    <style name="Theme.Youyu" parent="Base.Youyu">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowSplashScreenBackground">@color/paper</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_brand</item>
+    </style>
+</resources>

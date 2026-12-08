@@ -1,0 +1,5 @@
+<resources>
+    <item name="fictional_user" type="id"/>
+    <item name="fictional_password" type="id"/>
+    <item name="fill_result" type="id"/>
+</resources>

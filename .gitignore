@@ -1,0 +1,50 @@
+# Local caches, SDKs, keys, dev archives, and private workspace files
+.local/
+reports/
+docs/tasks/
+docs/prompts/
+design/
+tools/
+artifacts/
+AGENTS.md
+GDD.md
+ROADMAP.md
+当前状态与上下文交接.md
+
+# Build outputs & Gradle / Kotlin state
+**/.gradle/
+**/.kotlin/
+**/build/
+**/local.properties
+**/.cxx/
+**/node_modules/
+**/__pycache__/
+*.pyc
+*.log
+*.hprof
+
+# SQLite runtime lock / WAL files
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Keystores, signing keys, and secrets
+*.jks
+*.keystore
+*.p12
+*.pfx
+signing.properties
+.env
+.env.*
+!.env.example
+
+# Packaged binaries (distributed via GitHub Releases)
+*.apk
+*.aab
+
+# IDE & OS metadata
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
