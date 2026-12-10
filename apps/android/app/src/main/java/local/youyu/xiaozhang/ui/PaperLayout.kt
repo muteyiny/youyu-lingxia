@@ -446,17 +446,19 @@ class ToastData(val id: Long, val message: String, val sub: String?, val actions
     var remainingMs by remember(data.id, data.millis) { mutableLongStateOf(data.millis) }
     LaunchedEffect(data.id, data.millis, lifecycle, reduced) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val deadline = SystemClock.uptimeMillis() + remainingMs
-            try {
-                if (reduced) delay(remainingMs)
-                else while (remainingMs > 0) {
-                    withFrameMillis { remainingMs = (deadline - SystemClock.uptimeMillis()).coerceAtLeast(0L) }
+            if (reduced) {
+                val deadline = SystemClock.uptimeMillis() + remainingMs
+                try { delay(remainingMs) } finally {
+                    remainingMs = (deadline - SystemClock.uptimeMillis()).coerceIn(0L, remainingMs)
                 }
-                remainingMs = 0
-                expire()
-            } finally {
-                remainingMs = (deadline - SystemClock.uptimeMillis()).coerceIn(0L, remainingMs)
+            } else if (remainingMs > 0) {
+                val deadline = withFrameMillis { it } + remainingMs
+                while (remainingMs > 0) {
+                    withFrameMillis { now -> remainingMs = (deadline - now).coerceAtLeast(0L) }
+                }
             }
+            remainingMs = 0
+            expire()
         }
     }
     Box(

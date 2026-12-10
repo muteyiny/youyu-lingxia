@@ -102,10 +102,13 @@ private fun BackupPrivacy(picker: PickerState, outer: TextFieldState, inner: Tex
         val window = activity?.window
         val wasSecure = (window?.attributes?.flags ?: 0) and WindowManager.LayoutParams.FLAG_SECURE != 0
         val autofill = root.importantForAutofill
-        val capture = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) root.importantForContentCapture else 0
+        val restoreCapture: (() -> Unit)? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val previous = root.importantForContentCapture
+            root.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+            { root.importantForContentCapture = previous }
+        } else null
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         root.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) root.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         fun invalidateCredential() {
             picker.credentialEpoch++
             outer.clearInput()
@@ -133,7 +136,7 @@ private fun BackupPrivacy(picker: PickerState, outer: TextFieldState, inner: Tex
             picker.active = false
             picker.clear()
             root.importantForAutofill = autofill
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) root.importantForContentCapture = capture
+            restoreCapture?.invoke()
             if (!wasSecure) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }

@@ -138,12 +138,16 @@ class P8TrashTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.waitUntil(30_000){ ui.onAllNodes(hasText("我的") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(hasText("我的") and isSelectable()).performClick()
-            click("最近删除"); click("彻底删除账单"); click("取消")
+            click("最近删除（30天回收站）")
+            val billDelete = hasText("彻底删除") and hasAnyAncestor(hasAnyDescendant(hasText("恢复账单")) and
+                !hasAnyDescendant(hasText("恢复计划")))
+            fun deleteBill() = ui.onNode(billDelete).performScrollTo().performClick()
+            deleteBill(); click("取消")
             assertNotNull(onDisk {app.ledger.dao.latest("ui-row")})
-            click("彻底删除账单"); click("确认删除")
+            deleteBill(); click("确认删除")
             ui.waitUntil(30_000) {ui.onAllNodesWithText("没有最近删除的账单").fetchSemanticsNodes().isNotEmpty()}
             assertNull(onDisk {app.ledger.dao.latest("ui-row")})
-            click("彻底删除计划");click("确认删除")
+            click("彻底删除");click("确认删除")
             ui.waitUntil(30_000) {ui.onAllNodesWithText("没有可恢复的计划").fetchSemanticsNodes().isNotEmpty()}
             assertTrue(onDisk {app.ledger.db.plans().allDeleted().isEmpty()})
         }

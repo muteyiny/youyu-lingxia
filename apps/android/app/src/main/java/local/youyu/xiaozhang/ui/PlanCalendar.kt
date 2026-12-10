@@ -192,6 +192,12 @@ private data class PlanDayAgenda(
             MonthGrid(today, day, marks, upIsPrev, model.plans) { selected = if (it == today) null else it.toEpochDay() }
         }
 
+        val selectedTerm = remember(day) { SolarTermDays.on(day) }
+        if (selectedTerm != null) {
+            val label = remember(day) { LunarCalendar.labelOf(day).text }
+            if (selectedTerm != label) Note("$day · $label · $selectedTerm")
+        }
+
         val source = remember(model, day, today) {
             flow {
                 withContext(Dispatchers.IO) {
@@ -305,12 +311,12 @@ private data class PlanDayAgenda(
                     PaperButton("清除标注", { model.run({ model.store.db.plans().deleteMark(day.toEpochDay()) }) { showMarkDialog = false } }, tone = ButtonTone.Danger, small = true)
                 }
                 PaperButton("保存日子标注", {
-                    if (markTitle.isNotBlank()) model.run({
+                    model.run({
                         model.store.db.plans().saveMark(PlanDao.Mark().also {
                             it.day = day.toEpochDay(); it.title = markTitle.trim(); it.icon = PlanDao.MarkIcon.valueOf(markIcon.name)
                         })
                     }) { showMarkDialog = false }
-                }, Modifier.weight(1f), tone = ButtonTone.Primary)
+                }, Modifier.weight(1f), tone = ButtonTone.Primary, enabled = markTitle.isNotBlank() && !model.busy)
             }
         }
     }

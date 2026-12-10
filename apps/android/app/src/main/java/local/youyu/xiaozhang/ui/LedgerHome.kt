@@ -202,8 +202,8 @@ internal enum class HomeSection(val title: String) { Overview("资金"), Categor
                             }
                         }
 
-                        val pct = if (activeBudget != null && budgetAmounts != null && activeBudget.total > 0L) {
-                            ((budgetAmounts.net * 100L) / activeBudget.total).toInt().coerceIn(0, 100)
+                        val pct = if (activeBudget != null && budgetAmounts != null) {
+                            activeBudget.usedPercent(budgetAmounts.net)
                         } else 0
                         val reduced = reducedMotion()
                         val ringProgress = remember { Animatable(if (reduced) pct / 100f else 0f) }
@@ -242,7 +242,7 @@ internal enum class HomeSection(val title: String) { Overview("资金"), Categor
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                activeBudget?.let { "月总预算 ${Money.display(it.total)}" } ?: "按日动态分摊额度",
+                                activeBudget?.let { (if (it.cycle == BudgetCycle.MONTH) "月总预算 " else "期间总预算 ") + Money.display(it.total) } ?: "按日动态分摊额度",
                                 color = p.ink3, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }

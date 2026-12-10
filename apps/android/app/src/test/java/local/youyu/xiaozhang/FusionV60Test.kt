@@ -36,6 +36,21 @@ class FusionV60Test {
         assertTrue(midAutumn.accent)
     }
 
+    @Test fun solarTermsVaryByYearAndLunarDatesCoverBothEnds() {
+        assertEquals("清明", LunarCalendar.labelOf(LocalDate.of(2025, 4, 4)).text)
+        assertNotEquals("清明", LunarCalendar.labelOf(LocalDate.of(2026, 4, 4)).text)
+        assertEquals("清明", LunarCalendar.labelOf(LocalDate.of(2026, 4, 5)).text)
+        assertEquals("雨水", LunarCalendar.labelOf(LocalDate.of(2026, 2, 18)).text)
+        assertEquals("春节", LunarCalendar.labelOf(LocalDate.of(2100, 2, 9)).text)
+        assertEquals("春节", LunarCalendar.labelOf(LocalDate.of(1900, 1, 31)).text)
+        for (year in 1900..2100) {
+            val first = LocalDate.of(year, 1, 1)
+            val terms = (0 until first.lengthOfYear()).mapNotNull { SolarTermDays.on(first.plusDays(it.toLong())) }
+            assertEquals(24, terms.distinct().size)
+            assertEquals(24, terms.size)
+        }
+    }
+
     @Test fun uiPreferencesPersistAccentPlanModeAndAutoUpdate() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.getSharedPreferences("youyu-ui-prefs", Context.MODE_PRIVATE).edit().clear().commit()
@@ -91,6 +106,14 @@ class FusionV60Test {
         )
         assertEquals("待授权 (1/2)", permText)
         assertFalse(permOk)
+    }
+
+    @Test fun enablingAnotherNotificationSourceDoesNotEnablePageCapture() {
+        val other = setOf(PaymentSource.ALIPAY)
+        assertEquals(ChannelCode.CONNECTED, computeNotifChannel(true, other, true, true).code)
+        assertEquals(ChannelCode.NO_SOURCE, computeWechatPageChannel(true, other, true, true, true).code)
+        val checks = permissionChecks(true, other, true, true, true, true, true, false, false, false, false)
+        assertFalse(checks.single { it.section == PermissionSection.Accessibility }.needed)
     }
 
     @Test fun latestCaptureTimeUsesSeenAtNotHistoricalReceivedAt() {

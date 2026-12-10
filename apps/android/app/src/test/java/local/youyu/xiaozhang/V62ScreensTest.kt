@@ -123,7 +123,10 @@ class V62ScreensTest {
             } }
             ui.onNode(hasText("我的") and isSelectable()).performClick()
             val badge = hasText("自动记账与支付观察") and hasText("1")
-            ui.waitUntil(20000) { ui.onAllNodes(badge).fetchSemanticsNodes().isNotEmpty() }
+            ui.waitUntil(20000) {
+                ui.waitForIdle()
+                ui.onAllNodes(badge).fetchSemanticsNodes().isNotEmpty()
+            }
             scene.onActivity { a -> a.setContent { PaperTheme(false) { RecognitionEcoHub(model, model.data!!, initialOpenQueue=true) } } }
             ui.waitUntil(20000) { ui.waitForIdle(); ui.onAllNodesWithText("待核对（1）").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("全部观察 · 30天（501）").assertExists()

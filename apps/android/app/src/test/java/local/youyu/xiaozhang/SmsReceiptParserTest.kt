@@ -155,8 +155,11 @@ class SmsReceiptParserTest {
         val expenseSms = "【招商银行】您尾号8842的储蓄卡于12月04日18:30在星巴克消费人民币38.50元，余额1234.50元。"
         val incomeSms = "【建设银行】您尾号5678的储蓄卡账户12月04日09:00工资入账收入人民币12,500.00元，活期余额25,000.00元。"
 
+        val expense = requireNotNull(SmsReceiptParser.parseToDelivery("95555", expenseSms, now))
+        val income = requireNotNull(SmsReceiptParser.parseToDelivery("95533", incomeSms, now + 5000))
+        val finished = java.util.concurrent.atomic.AtomicInteger()
         // 未开启总开关 / 短信开关 / 权限时全部拦截
-        capture.receivedSms("95555", expenseSms, now)
+        capture.receivedSms(listOf(expense)) { finished.incrementAndGet() }
         flush(capture, "worker")
         db { ledger -> assertTrue(ledger.view().entries.isEmpty()) }
 
@@ -170,12 +173,12 @@ class SmsReceiptParserTest {
         assertTrue(capture.isSmsEnabled())
 
         // 投递同一条支出短信两次（模拟重复广播）-> 仅生成 1 笔支出，不重复入账，且账户保持待确认
-        capture.receivedSms("95555", expenseSms, now)
-        capture.receivedSms("95555", expenseSms, now)
-        // 投递一条工资收入短信 -> 自动入账为 INCOME
-        capture.receivedSms("95533", incomeSms, now + 5000)
+        capture.receivedSms(listOf(expense)) { finished.incrementAndGet() }
+        // 同批投递重复支出和另一发件人的工资收入。
+        capture.receivedSms(listOf(expense, income)) { finished.incrementAndGet() }
         flush(capture, "worker")
         shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(3, finished.get())
 
         db { ledger ->
             val view = ledger.view()

@@ -171,7 +171,11 @@ object StatementReader {
         val date=column("交易时间"); val kind=column("交易类型","交易分类"); val merchant=column("交易对方")
         val flow=column("收/支"); val amount=column("金额(元)","金额"); val channel=column("支付方式","收/付款方式")
         val status=column("当前状态","交易状态"); val order=column("交易单号","交易订单号")
-        val memo=names.indexOf("备注"); val goods=names.indexOfFirst {it=="商品" || it=="商品说明"}; val fee=names.indexOf("手续费(元)")
+        fun optionalColumn(vararg aliases: String): Int =
+            if (aliases.none { it in names }) -1 else column(*aliases)
+        val memo = optionalColumn("备注")
+        val goods = optionalColumn("商品", "商品说明")
+        val fee = optionalColumn("手续费(元)")
         val mapped=listOf(date to "业务日期",kind to "交易类型",merchant to "商家",flow to "收支方向",amount to "交易金额",channel to "原付款渠道",status to "有效状态",order to "来源交易号").joinToString("；") { (i,label)->names[i]+" → "+label }
         val rows=mutableListOf<FileEntry>(); val issues=mutableListOf<LineIssue>()
         for (row in table.drop(header+1)) {
@@ -184,7 +188,8 @@ object StatementReader {
                 val key=reliableKey ?: source.name+":row:"+hash+":"+row.number
                 require(row.cells.drop(names.size).none {it.isNotBlank()} && row.cells.size>maxOf(date,kind,merchant,flow,amount,status)) {"字段数量与表头不符"}
                 require(!row.formula) {"明细含公式，请核对原始值"}
-                fun money(n: Int)=Money.parse(cell(n).removePrefix("¥").removePrefix("￥").trim())
+                fun money(n: Int, zeroAllowed: Boolean = false) =
+                    Money.parse(cell(n).removePrefix("¥").removePrefix("￥").trim(), zeroAllowed)
                 val state=cell(status)
                 val direction=direction(source,cell(kind),state,cell(flow),cell(goods))
                 val whenPaid=try {
@@ -200,7 +205,8 @@ object StatementReader {
                 require(cell(merchant).length<=128 && note.length<=1000 && cell(channel).length<=128) { "商家、备注或付款渠道过长" }
                 val extra=if(cell(fee) in setOf("","/","-","0","0.00")) 0L else money(fee)
                 require(extra==0L || direction==Direction.REPAYMENT) { "请单列实际手续费后核对" }
-                rows.add(FileEntry(row.number,key,direction,whenPaid,money(amount),cell(merchant),note,cell(channel),extra,state,cell(flow)))
+                val principal = money(amount, zeroAllowed = direction == Direction.REPAYMENT && extra > 0)
+                rows.add(FileEntry(row.number,key,direction,whenPaid,principal,cell(merchant),note,cell(channel),extra,state,cell(flow)))
             } catch(e: IllegalArgumentException) { issues.add(LineIssue(row.number,requireNotNull(e.message),reliableKey)) }
         }
         require(rows.size+issues.size<=5000) { "每次最多导入 5000 笔" }

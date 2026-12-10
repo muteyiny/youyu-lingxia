@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import local.youyu.xiaozhang.MainActivity
+import local.youyu.xiaozhang.R
 import local.youyu.xiaozhang.YouyuApplication
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -65,7 +66,7 @@ internal object WeeklyExportReminder {
         val open = PendingIntent.getActivity(ctx,NOTIFICATION,Intent(ctx,MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         manager.notify(NOTIFICATION,Notification.Builder(ctx,CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("每周备份提醒").setContentText("可在「我的 → 备份与恢复」导出加密副本。")
+            .setContentTitle("每周备份提醒").setContentText("可在「我的 → ${ctx.getString(R.string.backup_page_title)}」导出加密副本。")
             .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(open).build())
         p.edit().putLong("reminded",time).apply()
     }

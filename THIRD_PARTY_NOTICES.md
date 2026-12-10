@@ -33,3 +33,7 @@
 | JUnit 4 | `4.13.2` | EPL-1.0 | JVM 主机单元测试断言框架 |
 | Robolectric | `4.16.1` | MIT | 主机离线 Android 框架与 Compose UI 交互回归测试 |
 | Compose Screenshot Testing Plugin | `0.0.1-alpha15` | Apache-2.0 | 主机端界面预览布局渲染校验 |
+
+## 离线日历数据
+
+农历月长与公历 1900–2100 年的节气日期表由 [6tail/lunar-javascript 1.7.7](https://github.com/6tail/lunar-javascript) 离线生成。项目仅打包生成的日期数据。Copyright (c) 2018 6tail。[MIT 许可证](apps/android/app/src/main/assets/LICENSE-lunar-javascript.txt)。

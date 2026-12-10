@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.*
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
 import local.youyu.xiaozhang.R
 import local.youyu.xiaozhang.platform.ProbePanel
 import local.youyu.xiaozhang.store.*
@@ -139,7 +140,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
                         val showCategory = { id: String ->
                             states.removeState(Destination.Bills.name)
                             billRange = null; billCategory = id; tab = Destination.Bills
-                            toasts.show("已筛选分类：" + data.category(id).name, "在账单的类型筛选中点「分类」可清除")
+                            toasts.show("已筛选分类：" + data.category(id).name, "点账单顶部的分类标签可清除筛选")
                         }
                         val fullScreenForm = form?.takeIf { it in FULL_SCREEN_FORMS }
                         val sheetForm = form?.takeIf { it !in FULL_SCREEN_FORMS && it != Form.VAULT }
@@ -371,7 +372,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
                                         if (model.busy) PaperProgressLine()
                                     }
                                     Form.BACKUP -> FusionPushScreen(
-                                        "加密备份与迁移", goBack,
+                                        stringResource(R.string.backup_page_title), goBack,
                                         onSwipeProgress = onSwipe,
                                         trailing = { Text("格式 ${LedgerBackup.CURRENT_FORMAT}", color = paperColors.ink3, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
                                     ) {

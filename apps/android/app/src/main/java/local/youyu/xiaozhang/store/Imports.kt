@@ -87,6 +87,7 @@ fun LedgerView.previewImport(file: StatementFile,book: String,choices: Map<Int,I
     val observationsByAmount=notices.groupBy { Triple(it.direction,it.cents,
         java.time.Instant.ofEpochMilli(it.paymentAt).atZone(zone).toLocalDate()) }
     val batchesById=batches.associateBy { it.id }
+    val priorFileMatches = importItems.mapTo(hashSetOf()) { it.evidenceKey to it.ticketId }
     val seenLines=importItems.filter { batchesById[it.batchId]?.fileHash==file.hash }
         .mapTo(hashSetOf()) { it.evidenceKey to it.lineNumber }
     val reviewByStage=reviews.associateBy { it.observationId to it.stage }
@@ -148,19 +149,30 @@ fun LedgerView.previewImport(file: StatementFile,book: String,choices: Map<Int,I
             PlannedLine(e,action,id,possible,draft,why)
         val linkedBill = existingTickets[existing]
         val receiptSeen = (e.key to e.line) in seenLines
-        val differentFile = linkedBill != null && !receiptSeen &&
-            (linkedBill.type != e.direction || linkedBill.cents != e.cents)
-        val needsAcceptance = differences.isNotEmpty() || differentFile
+        val changedFields = buildList {
+            if (linkedBill != null && !receiptSeen) {
+                if (linkedBill.type != e.direction) add("资金用途（已有 ${linkedBill.type.title}，文件 ${e.direction.title}）")
+                if (linkedBill.cents != e.cents) add("金额（已有 ${Money.display(linkedBill.cents)}，文件 ${Money.display(e.cents)}）")
+                // Notifications can arrive on another day and need not include fees.
+                if ((e.key to linkedBill.ticketId) in priorFileMatches) {
+                    if (linkedBill.feeCents != e.fee) add("手续费（已有 ${Money.display(linkedBill.feeCents)}，文件 ${Money.display(e.fee)}）")
+                    val fileDay = e.date.toLocalDate().toString()
+                    if (linkedBill.day != fileDay) add("账务日期（已有 ${linkedBill.day}，文件 $fileDay）")
+                }
+            }
+        }
+        val needsAcceptance = differences.isNotEmpty() || changedFields.isNotEmpty()
         val warning = listOfNotNull(noticeText.takeIf { it.isNotEmpty() },
-            "该交易号对应账单的方向或金额不同".takeIf { differentFile }).joinToString("；")
+            changedFields.takeIf { it.isNotEmpty() }?.joinToString("、", prefix = "同号账单存在差异 · ")).joinToString("；")
         val planned = if(conflict!=null) {
             plan(ImportDisposition.INVALID,conflict)
-        } else if (differentFile && linkedBill?.type != e.direction) {
+        } else if (linkedBill != null && !receiptSeen && linkedBill.type != e.direction) {
             plan(ImportDisposition.INVALID,"同号账单资金用途不同，请核实该明细的独立交易号")
         } else if (needsAcceptance && choice.decision==ImportDisposition.SKIP) {
             plan(ImportDisposition.SKIP,"已跳过有分歧的明细")
         } else if (needsAcceptance && !choice.acceptDifference) {
-            plan(ImportDisposition.REVIEW,"请核对文件明细与其他来源")
+            val why = if (linkedBill != null) "请核对差异。确认匹配后保留已有账单的金额和日期" else "请核对文件明细与其他来源"
+            plan(ImportDisposition.REVIEW,why)
         } else if(existing!=null) {
             val ticket=existingTickets[existing]
             val origin=ticket?.let { book(it.bookId).name+" · "+billName(it)+" · " }.orEmpty()
@@ -202,6 +214,7 @@ fun LedgerView.previewImport(file: StatementFile,book: String,choices: Map<Int,I
                     val fromNotice = confirmed.takeIf { differences.isEmpty() && !dual && !choice.accountChosen }
                     val a=account(choice.account ?: fromNotice);val b=account(choice.other)
                     val invalid=when {
+                        (choice.account != null && a == null) || (choice.other != null && b == null) -> "所选账户已不存在，请重新选择或留作待确认"
                         dual && (a==null)!=(b==null) -> "请选择两端账户，或都留作待确认"
                         dual && a!=null && (a.id==b?.id || a.isCredit || b?.isCredit!=(e.direction==Direction.REPAYMENT)) -> "两端账户不符合交易类型"
                         e.direction==Direction.INCOME && a?.isCredit==true -> "收入请选择资产账户"
@@ -231,7 +244,7 @@ fun Ledger.confirmImport(id: String,file: StatementFile,choices: Map<Int,ImportC
     }
     val plan=view().previewImport(file,shown.book,choices)
     require(plan==shown) { "账本已变化，请重新核对预览" }
-    require(plan.count(ImportDisposition.REVIEW)==0) { "请先处理疑似重复行" }
+    require(plan.count(ImportDisposition.REVIEW)==0) { "请先核对有分歧或疑似重复的明细" }
     val items=plan.rows.filter {it.action==ImportDisposition.NEW || it.action==ImportDisposition.MATCH}
     require(items.isNotEmpty()) { "没有可确认的明细" }
     dao.insertBatch(ImportBatch().apply {

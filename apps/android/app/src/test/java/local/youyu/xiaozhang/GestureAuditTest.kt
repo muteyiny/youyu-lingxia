@@ -163,6 +163,47 @@ class GestureAuditTest {
         } finally { ui.mainClock.autoAdvance = true }
     }
 
+    @Test fun addingAccountKeepsItsScrollPositionAfterFlickingUpAtTheBottom() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val title = "添加资金账户"
+            ui.waitUntil(20_000) { ui.onAllNodesWithContentDescription(title).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithContentDescription(title).performScrollTo().performClick()
+            val root = ui.onNode(isRoot() and hasAnyDescendant(hasText(title)), useUnmergedTree = true)
+            val header = ui.onNodeWithText(title, useUnmergedTree = true)
+            val body = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+                and hasAnyDescendant(hasContentDescription("账户名称")), useUnmergedTree = true)
+            fun range() = body.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            ui.waitForIdle()
+            val h = root.fetchSemanticsNode().size.height.toFloat()
+            val x = root.fetchSemanticsNode().size.width * 0.27f
+            fun drag(from: Float, to: Float, steps: Int) {
+                root.performTouchInput { advanceEventTime(640); down(Offset(x, from)) }
+                for (step in 1..steps) {
+                    root.performTouchInput { moveTo(Offset(x, from + (to - from) * step / steps), 10) }
+                    ui.mainClock.advanceTimeByFrame()
+                }
+                root.performTouchInput { up() }
+            }
+            ui.mainClock.autoAdvance = false
+            try {
+                val start = header.fetchSemanticsNode().boundsInRoot.center.y + h * 0.17f
+                drag(start, start - h * 0.21f, 2)
+                ui.mainClock.advanceTimeBy(640)
+                drag(h * 0.77f, h * 0.16f, 4)
+                val bottom = range().maxValue()
+                assertTrue(bottom > 0f)
+                repeat(40) {
+                    ui.mainClock.advanceTimeByFrame()
+                    assertEquals("Unexpected reverse scroll at frame $it", bottom, range().value(), 1f)
+                }
+                drag(h * 0.38f, h * 0.51f, 5)
+                ui.mainClock.advanceTimeBy(640)
+                assertTrue("Dragging down intentionally must scroll back", range().value() < bottom - 10f)
+            } finally { ui.mainClock.autoAdvance = true }
+            ui.onNodeWithText("关闭").performClick()
+        }
+    }
+
     @Test fun accountFastFling() {
         ActivityScenario.launch(MainActivity::class.java).use { scene ->
             seeded(scene)

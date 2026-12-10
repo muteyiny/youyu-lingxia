@@ -206,15 +206,8 @@ class Ledger(val db: LedgerDb, internal val now: () -> Long = System::currentTim
             null
         } else matches(id, expected).also { require(it.deletedAt == null) { "请先恢复账单" } }
         require(dao.ticket(id).role == draft.direction.role) { "不能更换这笔资金变动的类型" }
+        require(draft.day.year in 1900..9999) { "账务日期须在 1900 至 9999 年之间" }
         val original = draft.original?.let { dao.latest(it) }
-        if (draft.original != null) {
-            val retained = previous?.originalId == draft.original
-            if (!retained || previous?.cents != draft.cents) {
-                val remaining = (original?.cents ?: 0L) - dao.otherRefundCents(draft.original, id)
-                require(draft.cents <= remaining) { "累计退款超过原单可退金额，请修改金额或取消原单关联" }
-            }
-            require(retained || original != null && original.deletedAt == null && original.direction == Direction.EXPENSE.name) { "请选择有效的原支出" }
-        }
         if (draft.category != null && draft.category != previous?.categoryId && draft.category != original?.categoryId) {
             require(dao.category(draft.category)?.archived != true) { "该分类已移除，请重新选择" }
         }
@@ -232,6 +225,21 @@ class Ledger(val db: LedgerDb, internal val now: () -> Long = System::currentTim
     }
     private fun append(r: Revision, source: Int, schedule: List<Term>?=null, shares: List<Allocation>?=null) {
         validateMovement(r, dao)
+        val originalId = r.originalId
+        if (r.deletedAt == null && originalId != null) {
+            val previous = dao.latest(r.ticketId)
+            // An edit to the purchase may have left a historical conflict. Reducing it remains possible.
+            val addsRefund = previous == null || previous.deletedAt != null ||
+                previous.originalId != originalId || r.cents > previous.cents
+            if (addsRefund) {
+                val purchase = dao.latest(originalId)
+                require(purchase != null && purchase.deletedAt == null && purchase.type == Direction.EXPENSE) {
+                    "关联的原支出已不可用，请先核对原单"
+                }
+                val remaining = purchase.cents - dao.otherRefundCents(originalId, r.ticketId)
+                require(r.cents <= remaining) { "累计退款会超过原支出，请核对退款金额和其他关联退款" }
+            }
+        }
         r.modifiedAt = now()
         dao.insertRevision(r)
         if (r.version > 1) dao.dismissHint(r.ticketId)
@@ -256,8 +264,10 @@ class Ledger(val db: LedgerDb, internal val now: () -> Long = System::currentTim
     }
 
     private fun canRecover(r: Revision) = r.deletedAt?.let { it >= now() - RECYCLE_MS } ?: true
-    fun recycleBills(targets: List<Revision>) = atomic {
-        targets.forEach { recycle(it.ticketId, it.version, false) }
+    fun recycleBills(targets: List<Revision>, restore: Boolean = false) = atomic {
+        // Installment allocations and linked refunds depend on the original expense.
+        val ordered = targets.sortedBy { if (restore) it.type != Direction.EXPENSE else it.type == Direction.EXPENSE }
+        ordered.forEach { recycle(it.ticketId, it.version, restore) }
     }
     fun recycle(id: String, version: Int, restore: Boolean) = atomic {
         val r = matches(id, version)

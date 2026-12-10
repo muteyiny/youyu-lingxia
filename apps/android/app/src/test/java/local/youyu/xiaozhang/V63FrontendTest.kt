@@ -47,6 +47,11 @@ class V63FrontendTest {
             val next = arrow("下个月")
             val prev = arrow("上个月")
             awaitText(title(today))
+            ui.onNodeWithText("标注此日").performClick()
+            ui.onNodeWithText("保存日子标注").assertIsNotEnabled()
+            ui.onNode(hasSetTextAction()).performTextInput("还书日")
+            ui.onNodeWithText("保存日子标注").assertIsEnabled().performClick()
+            ui.waitUntil(20_000) { ui.onAllNodesWithText("保存日子标注").fetchSemanticsNodes().isEmpty() }
             val initial = ui.onNodeWithText("今日任务栏").fetchSemanticsNode().boundsInRoot.top
             next.performClick()
             awaitText(title(today.plusMonths(1)))

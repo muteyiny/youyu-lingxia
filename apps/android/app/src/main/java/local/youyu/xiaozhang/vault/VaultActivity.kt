@@ -275,7 +275,7 @@ class VaultActivity : Activity() {
             else if (exists) "与普通账本完全隔离 · 后台切出或锁屏立即清零内存"
             else "设置 12 至 256 个字符的主密码，保护此设备上的密码库。",
             iconRes = if (exists) R.drawable.ic_fn_shield else R.drawable.ic_fn_key,
-            pills = listOf("防截屏保护", "离开即锁", "30 秒自动清理"),
+            pills = listOf("防截屏保护", "离开即锁", "限时复制"),
             biometricLabel = if (bound && exists) (if (trashRoute) "生物识别验证回收站" else "生物识别解锁") else null,
             onBiometric = if (bound && exists) ({ beginBiometric(null) }) else null,
         ).vaultStaggerIn(0, palette.reduceMotion)
@@ -416,7 +416,7 @@ class VaultActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8f) }
         }
         label("本机独立密文隔离区", 14.5f, statusCol, bold = true)
-        label("防截屏 · 离开即锁 · 30 秒剪贴板自动清理", 11.5f, statusCol, muted = true)
+        label("防截屏 · 离开即锁 · 剪贴板限时清理", 11.5f, statusCol, muted = true)
         statusRow.addView(statusCol)
         statusRow.addView(vaultPill("已保护", palette.income, palette.incomeSoft))
         statusCard.addView(statusRow)
@@ -530,7 +530,7 @@ class VaultActivity : Activity() {
         val status = label("复制内容保留 30 秒以便粘贴。在后台到期时，下次回到本应用会清理仍属于本次的内容。", 11.5f, credCard, muted = true)
         fun copy(text: String) {
             val ok = clipboard.copy(text)
-            status.text = if (ok) "已复制，30 秒后清理" else "系统未确认复制，请重试"
+            status.text = if (ok) "已复制。30 秒后清理，若已切到后台，将在返回本应用时清理。" else "系统未确认复制，请重试"
             status.setTextColor(if (ok) palette.income else palette.expense)
             status.vaultFadePop(palette.reduceMotion)
         }

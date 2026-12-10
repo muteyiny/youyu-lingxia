@@ -191,7 +191,7 @@ private enum class BillSort(val title: String) {
                 listOfNotNull(
                     r.categoryId?.let { data.category(it).name },
                     data.account(r.accountId)?.let(data::accountCaption) ?: "账户待确认",
-                    if (r.type == Direction.REFUND) "退款抵扣" else if (r.type == Direction.REPAYMENT) "不计支出" else null,
+                    if (r.type == Direction.REFUND) "退款抵扣" else if (feeOnly) "费用计入支出" else if (r.type == Direction.REPAYMENT) "本金不计支出" else null,
                 ).joinToString(" · "),
                 color = p.ink3, fontSize = 11.5.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -252,6 +252,11 @@ private enum class BillSort(val title: String) {
     var clearTargets by remember { mutableStateOf<List<Revision>?>(null) }
 
     val ym = YearMonth.parse(ymStr)
+    val summaryPeriod = when {
+        allDates || range != null -> "筛选"
+        ym == YearMonth.from(today) -> "本月"
+        else -> "${ym.monthValue}月"
+    }
     val expenseOnly = tri == 1
     val incomeOnly = tri == 2
 
@@ -470,7 +475,7 @@ private enum class BillSort(val title: String) {
         item {
             Row(Modifier.fillMaxWidth().fusionStagger(1, ymStr), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FusionCard(Modifier.weight(1f), padding = PaddingValues(12.dp)) {
-                    Text("${if (allDates || range != null) "筛选" else "本月"}净支出 · ${filtered.size} 笔", color = p.ink3, fontSize = 11.5.sp)
+                    Text("${summaryPeriod}净支出 · ${filtered.size} 笔", color = p.ink3, fontSize = 11.5.sp)
                     Text(
                         Money.display(totals.net),
                         Modifier.graphicsLayer { scaleX = summaryPop.value; scaleY = summaryPop.value },
@@ -478,7 +483,7 @@ private enum class BillSort(val title: String) {
                     )
                 }
                 FusionCard(Modifier.weight(1f), padding = PaddingValues(12.dp)) {
-                    Text("${if (allDates || range != null) "筛选" else "本月"}收入", color = p.ink3, fontSize = 11.5.sp)
+                    Text("${summaryPeriod}收入", color = p.ink3, fontSize = 11.5.sp)
                     Text(
                         Money.display(totals.income),
                         Modifier.graphicsLayer { scaleX = summaryPop.value; scaleY = summaryPop.value },
@@ -660,6 +665,11 @@ private enum class BillSort(val title: String) {
 
 /* ============================ 统计 ============================ */
 
+internal fun statRangeLabel(start: LocalDate, end: LocalDate): String = when {
+    start.year != end.year || start.month != end.month -> "${start.monthValue}.${start.dayOfMonth}–${end.monthValue}.${end.dayOfMonth}"
+    else -> "${start.monthValue}.${start.dayOfMonth}–${end.dayOfMonth}"
+}
+
 internal fun rangeTrend(period: List<Revision>, start: LocalDate, end: LocalDate): List<TrendPoint> {
     val days = end.toEpochDay() - start.toEpochDay() + 1
     val width = (days + 30) / 31
@@ -669,7 +679,7 @@ internal fun rangeTrend(period: List<Revision>, start: LocalDate, end: LocalDate
         val through = LocalDate.ofEpochDay(minOf(from.toEpochDay() + width - 1, end.toEpochDay()))
         val totals = periodTotals(grouped[index].orEmpty())
         val label = if (from == through) from.toString() else "$from 至 $through"
-        TrendPoint(label, "${from.monthValue}/${from.dayOfMonth}", totals.net, totals.income)
+        TrendPoint(label, "${from.monthValue}/${from.dayOfMonth}", totals.net, totals.income, totals.refunded)
     }
 }
 
@@ -718,7 +728,7 @@ private enum class StatGranularity(val title: String, val tag: String) {
 
     val centerLabel = when (gran) {
         StatGranularity.Day -> "${focusDay.monthValue}.${focusDay.dayOfMonth}"
-        StatGranularity.Range -> "${rangeStart.monthValue}.${rangeStart.dayOfMonth}-${rangeEnd.dayOfMonth}"
+        StatGranularity.Range -> statRangeLabel(rangeStart, rangeEnd)
         StatGranularity.Month -> "${ym.year}.${ym.monthValue.toString().padStart(2, '0')}"
         StatGranularity.Year -> statYear.toString()
     }
@@ -850,6 +860,8 @@ private enum class StatGranularity(val title: String, val tag: String) {
                 }
             }
 
+            if (gran == StatGranularity.Range) Note("$rangeStart 至 $rangeEnd")
+
             CategoryChart(data, totals, { id ->
                 val (from, through) = when (gran) {
                     StatGranularity.Day -> focusDay to focusDay
@@ -859,7 +871,8 @@ private enum class StatGranularity(val title: String, val tag: String) {
                 }
                 showPeriodCategory(id, from, through)
             }, selectedCat = selectedCat, onSelectCat = { selectedCat = it })
-            val trendScope = "${gran.name}:$centerLabel:${if (all) "ALL" else book}"
+            val trendPeriod = if (gran == StatGranularity.Range) "$rangeStart/$rangeEnd" else centerLabel
+            val trendScope = "${gran.name}:$trendPeriod:${if (all) "ALL" else book}"
             if (gran == StatGranularity.Month || gran == StatGranularity.Year) {
                 val point = if (gran == StatGranularity.Month) monthPoint else yearPoint
                 key(trendScope) { TrendLines(series, point.intValue, { point.intValue = it }) }

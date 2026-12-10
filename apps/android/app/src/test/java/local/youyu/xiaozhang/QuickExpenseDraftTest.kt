@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import local.youyu.xiaozhang.store.*
 import local.youyu.xiaozhang.ui.DraftExpenseChoices
+import local.youyu.xiaozhang.ui.evalAbacusCents
 import local.youyu.xiaozhang.ui.LedgerModel
 import org.junit.Assert.*
 import org.junit.Rule
@@ -28,7 +29,7 @@ class QuickExpenseDraftTest {
         ActivityScenario.launch(MainActivity::class.java).use { scene ->
             lateinit var model: LedgerModel
             scene.onActivity { model = ViewModelProvider(it)[LedgerModel::class.java] }
-            ui.waitUntil(20_000) { model.data != null && !model.busy }
+            ui.waitUntil(20_000) { ui.waitForIdle(); model.data != null && !model.busy }
             fun open() {
                 ui.onNodeWithContentDescription("新增一笔").performClick()
                 ui.waitUntil(20_000) { ui.onAllNodesWithText("娱乐").fetchSemanticsNodes().size == 1 }
@@ -57,7 +58,8 @@ class QuickExpenseDraftTest {
             }
             open()
             val row = listOf("餐饮","交通","购物","娱乐","更多").map {
-                ui.onNode(hasText(it) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+                val role = if (it == "更多") hasClickAction() else isSelectable()
+                ui.onNode(hasText(it) and role).fetchSemanticsNode().boundsInRoot
             }
             assertTrue(row.zipWithNext().all { (l,r) -> l.right <= r.left && l.top == r.top })
             ui.onNodeWithText("其他").assertDoesNotExist()
@@ -87,6 +89,47 @@ class QuickExpenseDraftTest {
             awaitEntry(300L)
             assertEquals(listOf(id),medicalIds())
             assertEquals(id,model.data!!.entries.single { it.cents == 300L }.categoryId)
+        }
+    }
+
+    @Test fun unfinishedSumCannotPostAndTrailingDecimalUsesDisplayedAmount() {
+        ActivityScenario.launch(MainActivity::class.java).use { scene ->
+            lateinit var model: LedgerModel
+            scene.onActivity { model = ViewModelProvider(it)[LedgerModel::class.java] }
+            ui.waitUntil(20_000) { ui.waitForIdle(); model.data != null && !model.busy }
+            scene.onActivity {
+                model.run({
+                    model.store.saveAccount(null, "日常卡", "储蓄卡", "1234", null)
+                    model.store.saveAccount(null, "日常卡", "储蓄卡", "5678", null)
+                })
+            }
+            ui.waitUntil(20_000) { ui.waitForIdle(); model.data!!.accounts.size == 2 && !model.busy }
+            ui.onNodeWithContentDescription("新增一笔").performClick()
+            ui.onNodeWithText("账户待确认").performClick()
+            ui.onNodeWithText("日常卡 · 尾号 5678").performClick()
+            ui.onNodeWithText("日常卡 · 尾号 5678").assertIsDisplayed()
+            fun press(key: String) = ui.onNodeWithContentDescription(key).performClick()
+            press("1"); press("2"); press("+"); press("入账")
+            ui.onNodeWithText("操作未完成").assertExists()
+            assertTrue(onDisk { model.store.view().entries.isEmpty() })
+            ui.onNodeWithText("知道了").performClick()
+            press("退格"); press(".")
+            ui.onNodeWithText("¥12.00").assertExists()
+            press("入账")
+            ui.waitUntil(20_000) { ui.waitForIdle(); model.data?.entries?.size == 1 && !model.busy }
+            val view = onDisk { model.store.view() }
+            assertEquals(1200L, view.entries.single().cents)
+            assertEquals("5678", view.account(view.entries.single().accountId)?.tail)
+        }
+    }
+
+    @Test fun amountExpressionsUseCentPrecisionAndEnforcePostingLimits() {
+        assertEquals(30L, evalAbacusCents("0.10+0.20"))
+        assertEquals(1250L, evalAbacusCents("12.+0.50"))
+        assertEquals(200L, evalAbacusCents("1-2+3"))
+        assertEquals(MAX_CENTS, evalAbacusCents("999999999.99"))
+        for (input in listOf("12+", "1++2", "1.234", "0", "1-1", "1-2", "999999999.99+0.01")) {
+            assertNull(input, evalAbacusCents(input))
         }
     }
 

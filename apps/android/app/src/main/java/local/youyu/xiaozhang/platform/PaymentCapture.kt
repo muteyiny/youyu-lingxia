@@ -58,13 +58,22 @@ class PaymentCapture(private val app:YouyuApplication) {
 
     internal fun canReceiveSms(): Boolean = permitSms() != null
 
-    fun receivedSms(sender: String?, body: String, receivedAt: Long) {
-        val epoch = permitSms() ?: return
-        val input = SmsReceiptParser.parseToDelivery(sender, body, receivedAt) ?: return
-        callbacks.update { it + (PaymentSource.BANK_SMS to (it.getOrDefault(PaymentSource.BANK_SMS, 0) + 1)) }
+    internal fun receivedSms(inputs: List<NoticeDelivery>, finished: () -> Unit) {
+        val epoch = permitSms()
+        if (epoch == null || inputs.isEmpty()) {
+            finished()
+            return
+        }
+        callbacks.update { it + (PaymentSource.BANK_SMS to (it.getOrDefault(PaymentSource.BANK_SMS, 0) + inputs.size)) }
         dispatch {
-            if (permitSms() != epoch) return@dispatch
-            app.ledger.acceptNotice(input, System.currentTimeMillis())
+            try {
+                if (permitSms() != epoch) return@dispatch
+                app.ledger.atomic {
+                    for (input in inputs) app.ledger.acceptNotice(input, System.currentTimeMillis())
+                }
+            } finally {
+                finished()
+            }
             drain(false)
             error.value = ""
             changed()
@@ -94,7 +103,7 @@ class PaymentCapture(private val app:YouyuApplication) {
 
     @Synchronized internal fun receiptPermission(): Long? =
         pageGeneration.takeIf { pageConnected.value && receiptPages.value && options.value.enabled &&
-            PaymentSource.WECHAT in options.value.sources && hasPageAccess() }
+            WechatReceiptPage.source in options.value.sources && hasPageAccess() }
 
     internal fun receivedPage(generation: Long, opening: String, page: ReceivedTransfer, seen: Long) = dispatch {
         var overlayPayload: PaymentOverlayPopup.Payload? = null
@@ -159,7 +168,19 @@ class PaymentCapture(private val app:YouyuApplication) {
 
     @Synchronized fun requestNotificationReconnect(): Boolean {
         refreshAccess()
-        if (!access.value || connected.value || reconnectState.value.pending) return false
+        return startNotificationReconnect()
+    }
+
+    private fun recoverNotificationIfNeeded() {
+        if (!options.value.enabled || options.value.sources.none { it in notificationSources }) {
+            clearReconnect()
+        } else if (reconnectState.value == ListenerReconnect.Idle) {
+            startNotificationReconnect()
+        }
+    }
+
+    private fun startNotificationReconnect(): Boolean {
+        if (connected.value || reconnectState.value.pending || !hasAccess()) return false
         val component = ComponentName(app, DemoNotificationListener::class.java)
         try {
             NotificationListenerService.requestRebind(component)
@@ -200,8 +221,17 @@ class PaymentCapture(private val app:YouyuApplication) {
         reconnectHandler.postDelayed(reconnectTimeout, 8000L)
     }
 
+    @Synchronized fun foreground() {
+        refreshAccess()
+        recoverNotificationIfNeeded()
+    }
+
     @Synchronized fun refreshAccess() {
         pageAccess.value = hasPageAccess()
+        if (!pageAccess.value && pageConnected.value) {
+            pageConnected.value = false
+            pageGeneration++
+        }
         val allowedSms = hasSmsAccess()
         if (!allowedSms && (smsAccess.value || prefs.getBoolean("lastSmsGrant",false))) {
             invalidate(listOf(PaymentSource.BANK_SMS))
@@ -238,8 +268,7 @@ class PaymentCapture(private val app:YouyuApplication) {
         connected.value = value && access.value
         if (value) clearReconnect() else {
             invalidate(notificationSources)
-            if (wasConnected && options.value.enabled && access.value && options.value.sources.any { it in notificationSources })
-                requestNotificationReconnect()
+            if (wasConnected) recoverNotificationIfNeeded()
         }
     }
     private fun invalidate(sources:Collection<PaymentSource>) {for(s in sources) epochs[s]=epochs.getValue(s)+1}
@@ -248,7 +277,8 @@ class PaymentCapture(private val app:YouyuApplication) {
         invalidate(PaymentSource.entries)
         prefs.edit().putBoolean("enabled",on).apply()
         options.value=options.value.copy(enabled=on)
-        if(!on) { clearReconnect(); stop(WorkState.CANCELLED) }
+        recoverNotificationIfNeeded()
+        if(!on) stop(WorkState.CANCELLED)
     }
     @Synchronized fun allow(source:PaymentSource,on:Boolean) {
         if (source == PaymentSource.WECHAT) pageGeneration++
@@ -256,6 +286,7 @@ class PaymentCapture(private val app:YouyuApplication) {
         prefs.edit().putBoolean(source.name,on).apply()
         val sources=options.value.sources
         options.value=options.value.copy(sources=if(on) sources+source else sources-source)
+        recoverNotificationIfNeeded()
         if(!on) stop(WorkState.CANCELLED,source)
     }
     @Synchronized private fun permit(source:PaymentSource):Long? {

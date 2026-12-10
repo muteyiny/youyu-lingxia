@@ -176,10 +176,12 @@ class PlanBackupFormTest:FileUiActions() {
         fun mark(label:String){trace.appendLine(label)}
         fun awaitLabel(label:String){ui.waitUntil(30_000){ui.onAllNodesWithText(label,substring=true).fetchSemanticsNodes().isNotEmpty()}}
         ActivityScenario.launch(MainActivity::class.java).use {scene ->
-            awaitLabel("你好，");onDisk {app.plans.add(day,"导出时的计划",false)}
-            tab("我的");ui.onNodeWithText("备份与恢复").performScrollTo().performClick();awaitLabel("导出加密备份")
+            awaitLabel("我的");onDisk {app.plans.add(day,"导出时的计划",false)}
+            tab("我的");ui.onNodeWithText("加密备份迁移").performScrollTo().performClick();awaitLabel("导出加密备份")
             fun choose(label:String,action:String) {
-                input("独立备份密码（至少 8 位）",password)
+                val restoring = action == Intent.ACTION_OPEN_DOCUMENT
+                ui.onNodeWithText(if (restoring) "恢复与迁移" else "加密导出").performScrollTo().performClick()
+                input(if (restoring) "输入该备份的独立密码（至少 8 位）" else "独立备份密码（至少 8 位）",password)
                 ui.onNodeWithText(label).performScrollTo().performClick()
                 ui.waitUntil(30_000) {
                     var ready = false
@@ -197,10 +199,12 @@ class PlanBackupFormTest:FileUiActions() {
             }
             choose("导出加密备份",Intent.ACTION_CREATE_DOCUMENT);awaitLabel("加密备份已导出")
             onDisk {app.plans.editItem(1,"保存后的本机计划",null)}
-            choose("选择备份并试恢复",Intent.ACTION_OPEN_DOCUMENT);awaitLabel("试恢复通过");awaitLabel("将替换本机计划");mark("计划替换范围与二次确认")
+            choose("选择备份并试恢复",Intent.ACTION_OPEN_DOCUMENT)
+            awaitLabel("试恢复通过");awaitLabel("将替换本机计划");mark("计划替换范围与二次确认")
             assertEquals("保存后的本机计划",onDisk {app.ledger.db.plans().onDay(day.toEpochDay()).single().title})
             ui.onNodeWithText("取消恢复").performScrollTo().performClick();awaitLabel("已取消恢复")
-            choose("选择备份并试恢复",Intent.ACTION_OPEN_DOCUMENT);awaitLabel("试恢复通过")
+            choose("选择备份并试恢复",Intent.ACTION_OPEN_DOCUMENT)
+            awaitLabel("试恢复通过")
             ui.onNodeWithText("确认恢复所选模块").performScrollTo().performClick()
             // Host has no platform AndroidKeyStore. The operation must stop before replacing local rows.
             awaitLabel("操作未完成");mark("主机无系统还原密钥，确认仍未覆盖")

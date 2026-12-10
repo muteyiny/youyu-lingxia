@@ -81,7 +81,7 @@ internal fun VaultActivity.entryList(current: VaultSession) {
         setColorFilter(pal.income)
     })
     val clipText = TextView(this).apply {
-        text = "已复制密码，30 秒后自动清理"
+        text = "已复制密码。30 秒后清理，若已切到后台，将在返回本应用时清理。"
         textSize = 12.5f
         setTextColor(pal.income)
         setTypeface(null, Typeface.BOLD)
@@ -315,7 +315,7 @@ internal fun VaultActivity.entryList(current: VaultSession) {
                         if (current.closed) return@setOnClickListener
                         val ok = clipboard.copy(entry.password)
                         clipBanner.visibility = View.VISIBLE
-                        clipText.text = if (ok) "已复制「${entry.title}」密码，30 秒后自动清理" else "系统未确认复制，请重试"
+                        clipText.text = if (ok) "已复制「${entry.title}」密码。30 秒后清理，若已切到后台，将在返回本应用时清理。" else "系统未确认复制，请重试"
                         clipText.setTextColor(if (ok) pal.income else pal.expense)
                         clipBanner.vaultFadePop(pal.reduceMotion)
                         if (ok) {

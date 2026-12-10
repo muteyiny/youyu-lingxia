@@ -124,7 +124,9 @@ class P8RotationTest {
         assertEquals(0,notices.activeNotifications.size)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WeeklyExportReminder.check(app)
-        assertEquals("每周备份提醒",notices.activeNotifications.single().notification.extras.getString("android.title"))
+        val message = notices.activeNotifications.single().notification.extras
+        assertEquals("每周备份提醒",message.getString("android.title"))
+        assertTrue(message.getCharSequence("android.text").toString().contains("我的 → 加密备份迁移"))
         notices.cancelAll()
         app.tomorrow()
         WeeklyExportReminder.check(app)
@@ -146,8 +148,8 @@ class P8RotationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.waitUntil(30_000) { ui.onAllNodes(hasText("我的") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(hasText("我的") and isSelectable()).performClick()
-            click("备份与恢复")
-            click("查看本机副本")
+            click("加密备份迁移")
+            click("本机快照")
             click("立即备份并保留")
             click("取消保留并参与轮换")
             click("手动保留")

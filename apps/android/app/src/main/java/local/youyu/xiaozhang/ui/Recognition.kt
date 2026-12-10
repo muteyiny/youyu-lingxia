@@ -58,7 +58,8 @@ import java.time.format.DateTimeFormatter
     if (pages) {
         Note("打开已支持的支付或收款详情页时，可读取金额、到账时间和交易号摘要。信息齐全时自动入账，其余可在支付观察中确认。")
         Note(when {
-            !options.enabled || FORMAL_PAYMENT_SOURCES.none { it in options.sources } -> "请开启支付识别并启用支付来源"
+            !options.enabled -> "请先开启支付识别"
+            WechatReceiptPage.source !in options.sources -> "请启用${WechatReceiptPage.source.title}来源"
             !pageAccess -> "请在无障碍设置中开启「有余灵匣」"
             !pageConnected -> "已授权 · 等待系统连接"
             else -> "无障碍页面采集已连接"

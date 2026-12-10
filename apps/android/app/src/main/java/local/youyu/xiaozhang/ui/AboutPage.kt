@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
         Note("界面使用 AndroidX Compose 与 Material 3，账本通过 Room 与 SQLite 存储。Kotlin 标准库和协程提供运行支持，字体由 Android 系统提供。")
         Note("自动记账功能由本项目独立设计与开发。桌面和界面图标由本项目绘制。历史版本使用过 IconPark 1.4.2，许可全文保存在下方。")
         AssetDisclosure("运行时组件与版本", "runtime-components.txt", details) { details = it }
+        Note("农历与节气日期表使用 6tail 的 lunar-javascript 1.7.7 离线生成。")
+        AssetDisclosure("历法数据工具许可证", "LICENSE-lunar-javascript.txt", details) { details = it }
         AssetDisclosure("IconPark 图标许可证", "LICENSE-IconPark.txt", details) { details = it }
     }
 }

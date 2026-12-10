@@ -127,13 +127,17 @@ class V63BackendTest {
             ledger.attemptNotice(id,now) { throw SQLiteDatabaseLockedException() }
             id
         }
+        val finished = CountDownLatch(1)
         val release = CountDownLatch(1)
         worker.execute { check(release.await(20,TimeUnit.SECONDS)) }
         try {
-            capture.receivedSms("95555","尾号1234消费9.45元",now+1)
+            val message = requireNotNull(SmsReceiptParser.parseToDelivery("95555","尾号1234消费9.45元",now+1))
+            capture.receivedSms(listOf(message)) { finished.countDown() }
+            assertEquals(1L, finished.count)
             Settings.Secure.putString(app.contentResolver,"enabled_notification_listeners","")
             capture.connection(false)
         } finally { release.countDown() }
+        assertTrue(finished.await(20, TimeUnit.SECONDS))
         flush()
         onDisk {
             assertEquals(WorkState.RETRY.name,app.ledger.dao.work(retry).state)
@@ -148,7 +152,7 @@ class V63BackendTest {
     @Test fun calendarMarkersFollowActualRowsAndRuleExceptionsWithoutCreatingItems() = onDisk {
         val day = LocalDate.of(2026,12,7)
         val dao = app.ledger.db.plans()
-        val plans = app.plans
+        val plans = Plans(app.ledger.db, { day }, now = { System.currentTimeMillis() })
         fun markers() = runBlocking { plans.markedDays(YearMonth.from(day)).first() }
         fun has(offset: Long) = day.plusDays(offset).toEpochDay() in markers()
         plans.add(day.plusDays(5),"未来单次",false)

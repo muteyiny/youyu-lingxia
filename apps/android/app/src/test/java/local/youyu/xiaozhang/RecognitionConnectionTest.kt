@@ -35,6 +35,78 @@ class RebindProbe {
 class RecognitionConnectionTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun foregroundStartsOneRecoveryForAPreviouslyGrantedListenerWithoutAFirstCallback() {
+        val app = RuntimeEnvironment.getApplication() as YouyuApplication
+        val listener = ComponentName(app, DemoNotificationListener::class.java)
+        app.getSharedPreferences("payment-recognition", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", true).putBoolean(PaymentSource.ALIPAY.name, true).commit()
+        Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", listener.flattenToString())
+        val capture = app.recognition
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        RebindProbe.requested = null
+        capture.foreground()
+        assertEquals(listener, RebindProbe.requested)
+        assertFalse(capture.connected.value)
+        RebindProbe.requested = null
+        capture.foreground()
+        assertNull(RebindProbe.requested)
+        looper.idleFor(3, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(listener, RebindProbe.requested)
+        looper.idleFor(8, java.util.concurrent.TimeUnit.SECONDS)
+        RebindProbe.requested = null
+        capture.foreground()
+        assertNull(RebindProbe.requested)
+        assertTrue(capture.requestNotificationReconnect())
+        capture.connection(true)
+        assertTrue(capture.connected.value)
+    }
+
+    @Test fun grantingInSettingsAndChoosingSourcesRespectTheUsersSwitches() {
+        val app = RuntimeEnvironment.getApplication() as YouyuApplication
+        val capture = app.recognition
+        val listener = ComponentName(app, DemoNotificationListener::class.java)
+        val grant = "enabled_notification_listeners"
+        RebindProbe.requested = null
+        capture.enable(true)
+        capture.allow(PaymentSource.ALIPAY, true)
+        capture.foreground()
+        assertNull(RebindProbe.requested)
+        Settings.Secure.putString(app.contentResolver, grant, listener.flattenToString())
+        capture.foreground()
+        assertEquals(listener, RebindProbe.requested)
+        capture.allow(PaymentSource.ALIPAY, false)
+        capture.allow(PaymentSource.BANK_SMS, true)
+        RebindProbe.requested = null
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(12, java.util.concurrent.TimeUnit.SECONDS)
+        capture.foreground()
+        assertNull(RebindProbe.requested)
+        capture.allow(PaymentSource.WECHAT, true)
+        assertEquals(listener, RebindProbe.requested)
+        capture.enable(false)
+        RebindProbe.requested = null
+        capture.foreground()
+        assertNull(RebindProbe.requested)
+    }
+
+    @Test fun aFreshAccessibilityCallbackIsRequiredAfterRevocationAndRegrant() {
+        val app = RuntimeEnvironment.getApplication() as YouyuApplication
+        val capture = app.recognition
+        val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        val service = ComponentName(app, local.youyu.xiaozhang.platform.WechatReceiptService::class.java)
+        Settings.Secure.putString(app.contentResolver, key, service.flattenToString())
+        capture.pageConnection(true)
+        assertTrue(capture.pageConnected.value)
+        Settings.Secure.putString(app.contentResolver, key, "")
+        capture.foreground()
+        assertFalse(capture.pageConnected.value)
+        Settings.Secure.putString(app.contentResolver, key, service.flattenToString())
+        capture.foreground()
+        assertTrue(capture.pageAccess.value)
+        assertFalse(capture.pageConnected.value)
+        capture.pageConnection(true)
+        assertTrue(capture.pageConnected.value)
+    }
+
     @Test fun unansweredReconnectRefreshesEnabledListenerOnceAndStopsAfterTimeoutOrRevocation() {
         val app = RuntimeEnvironment.getApplication() as YouyuApplication
         val listener = ComponentName(app, DemoNotificationListener::class.java)
@@ -139,7 +211,7 @@ class RecognitionConnectionTest {
             back()
             tap("监听来源")
             tap("! 需授无障碍权限 →")
-            ui.onNodeWithText("已启用来源 · 支付宝").assertExists()
+            ui.onNodeWithText("支持的页面 · 微信支付转账收款详情（来源未启用）").assertExists()
             back()
             ui.onNodeWithText("支付与收款页面（无障碍采集）").assertExists()
             back()

@@ -69,9 +69,7 @@ internal fun retentionLabel(deletedAt: Long, now: Long): String {
                 {
                     val targets = live.toList()
                     model.run({
-                        model.store.atomic {
-                            targets.forEach { t -> model.store.recycle(t.ticketId, t.version, true) }
-                        }
+                        model.store.recycleBills(targets, restore = true)
                     }) { toasts.show("已恢复全部 ${targets.size} 条账单") }
                 },
                 Modifier.fillMaxWidth(),

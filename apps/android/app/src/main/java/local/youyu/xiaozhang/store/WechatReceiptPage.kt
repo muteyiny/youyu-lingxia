@@ -9,6 +9,7 @@ import java.time.format.ResolverStyle
 internal data class ReceivedTransfer(val cents: Long, val at: Long?, val businessKey: String?, val explicitYuan: Boolean = true)
 
 internal object WechatReceiptPage {
+    val source = PaymentSource.WECHAT
     private val complete = Regex("^(?:你已(?:收款|收钱|收取)|已收款|已收钱|收款到账|收款成功|已到账|已成功收款|已存入零钱|已转入零钱)(?:$|[，,。\\s])")
     private val excluded = Regex("对方已收|对方已领|等待对方|待收款|待领取|已退还|已退回|已过期|尚未到账|待确认收款|对方已确认|已退款|收款方已收|已被领取|美元|港币|港元|日元|欧元|USD|JPY|HKD|[€$]")
     private val amountLabels = setOf("转账金额","收款金额","到账金额","实收金额")

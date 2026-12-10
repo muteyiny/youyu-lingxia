@@ -25,5 +25,6 @@ dependencies {
 }
 tasks.withType(Test).configureEach {
     systemProperty 'robolectric.offline', 'true'
-    systemProperty 'robolectric.dependency.dir', rootProject.file('../../.local/robolectric-sdk').absolutePath
+    dependsOn ':app:prepareHostSdk'
+    systemProperty 'robolectric.dependency.dir', project(':app').layout.buildDirectory.dir('robolectric-sdk').get().asFile.absolutePath
 }

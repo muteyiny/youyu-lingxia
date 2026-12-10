@@ -16,6 +16,8 @@ data class BudgetPeriod(
     val total: Long, val limits: Map<String, Long>
 )
 
+fun BudgetPeriod.usedPercent(net: Long): Int = (net.coerceIn(0L, total) * 100 / total).toInt()
+
 fun budgetDay(text: String): LocalDate {
     val day = try { LocalDate.parse(text) } catch (e: DateTimeParseException) {
         throw IllegalArgumentException("请按 YYYY-MM-DD 填写日期")

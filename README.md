@@ -4,13 +4,13 @@
 
 **收支有度，日日有余 —— 以精确记账为核心，集日期任务清单与强加密密码库于一体的纯本地 Android 应用**
 
-[![Release](https://img.shields.io/badge/Release-v1.0.0-2563EB?style=flat-square)](https://github.com/muteyiny/youyu-lingxia/releases)
+[![Release](https://img.shields.io/github/v/release/muteyiny/youyu-lingxia?label=Release&color=2563EB&style=flat-square)](https://github.com/muteyiny/youyu-lingxia/releases)
 [![License](https://img.shields.io/badge/License-Apache--2.0-0EA5E9?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--36)-10B981?style=flat-square)](apps/android/README.md)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10%20%C2%B7%20Compose-6366F1?style=flat-square)](apps/android/README.md)
 [![Privacy](https://img.shields.io/badge/Data-100%25%20Local--First-059669?style=flat-square)](#隐私承诺与权限透明表)
 
-[下载正式版 APK](https://github.com/muteyiny/youyu-lingxia/releases) · [更新日志](CHANGELOG.md) · [架构与安全说明](docs/架构与安全说明.md) · [贡献指南](CONTRIBUTING.md)
+[下载正式版 APK](https://github.com/muteyiny/youyu-lingxia/releases/latest) · [更新日志](CHANGELOG.md) · [架构与安全说明](docs/架构与安全说明.md) · [贡献指南](CONTRIBUTING.md)
 
 </div>
 
@@ -52,7 +52,7 @@
 
 ### 5. 平台级独立加密密码库与自动填充
 - **高强度认证加密**：与普通账本完全隔离，采用 Android 平台 JCA `PBKDF2WithHmacSHA256`（**600,000 轮**）+ `AES-256-GCM`（含全头部 AAD 防篡改绑定）加密，支持可选 256 位高熵恢复码。
-- **硬件级生物识别与窗口防护**：基于 `AndroidKeyStore` 逐次认证硬件密钥与 `BiometricPrompt.CryptoObject` 解锁；独立安全窗口全程启用 `FLAG_SECURE` 防截屏/防最近任务窥视，切后台或锁屏即刻锁定，复制密码 30 秒后自动精准清理敏感剪贴板。
+- **硬件级生物识别与窗口防护**：基于 `AndroidKeyStore` 逐次认证硬件密钥与 `BiometricPrompt.CryptoObject` 解锁；独立安全窗口全程启用 `FLAG_SECURE` 防截屏/防最近任务窥视，切后台或锁屏即刻锁定，复制密码后，应用在前台会于 30 秒到期时清理本次复制；若在后台到期，则在回到本应用时清理。
 - **系统自动填充（`AutofillService`）**：支持原生应用（校验包名与 APK 签名证书 SHA-256）及受信浏览器规范化 HTTPS 域名自动填充。
 - **模块化加密备份（`.yybook`）**：支持按模块勾选导出加密备份、恢复前内存试解预览、非空密码库源凭证独立复核，以及本机硬件加密还原点与失败整事务回滚。
 
@@ -70,22 +70,22 @@
 | `RECEIVE_SMS` | 可选 | 仅在开启银行短信识别后，于本机离线解析银行动账短信；强过滤验证码与私人短信，原始短信正文不落盘 |
 | `SYSTEM_ALERT_WINDOW` | 可选 | 仅用于在捕获新支付观察时展示跨应用悬浮入账确认卡片 |
 | `USE_BIOMETRIC` / `AutofillService` | 可选 | 仅用于本机 `AndroidKeyStore` 生物识别解锁密码库，以及向用户明确绑定的应用/HTTPS 域名提供系统自动填充 |
-| `POST_NOTIFICATIONS` / 精确闹钟 | 可选 | 仅用于每日计划与待办事项的本机定时通知提醒 |
+| `POST_NOTIFICATIONS` | Android 13 及以上可选 | 显示计划、还款和每周备份提醒。系统可根据省电策略延后投递。 |
 
 ---
 
 ## 下载与校验
 
-请前往 **[GitHub Releases](https://github.com/muteyiny/youyu-lingxia/releases)** 下载最新正式签名安装包：
+公开下载的版本和签名安装包见 [GitHub Releases](https://github.com/muteyiny/youyu-lingxia/releases)。
 
-- **安装包文件**：`youyu-lingxia-v1.0.0.apk`（包名 `youyu.lingxia`，支持 Android 8.0 / API 26 及以上设备）
+- **安装包文件**：`youyu-lingxia-v<版本号>.apk`（包名 `youyu.lingxia`，支持 Android 8.0 / API 26 及以上设备）
 - **校验清单**：`SHA256SUMS.txt`
 
 安装前可在终端校验安装包 SHA-256 摘要是否与 Release 页面一致：
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\youyu-lingxia-v1.0.0.apk -Algorithm SHA256
+Get-FileHash .\youyu-lingxia-v1.0.1.apk -Algorithm SHA256
 ```
 
 ```bash

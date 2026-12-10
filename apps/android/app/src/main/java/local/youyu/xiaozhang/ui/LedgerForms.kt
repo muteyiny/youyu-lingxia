@@ -37,11 +37,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -58,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.graphics.BitmapFactory
@@ -153,40 +158,25 @@ import local.youyu.xiaozhang.store.LedgerDb.*
     PaperButton(label,{chooser.launch("image/*")},tone=ButtonTone.Ghost,small=true,enabled=!model.busy,icon=local.youyu.xiaozhang.R.drawable.ic_fn_crop)
 }
 /** 纯整数分加减表达式求值（禁止浮点误差，校验上限）。 */
-private fun evalAbacusCents(expr: String): Long? {
-    val clean = expr.trim().trimEnd('+', '-')
-    if (clean.isEmpty()) return null
-    val tokens = mutableListOf<Pair<Int, String>>()
-    var i = 0
-    var sign = 1
-    while (i < clean.length) {
-        val ch = clean[i]
-        if (ch == '+') { sign = 1; i++; continue }
-        if (ch == '-') { sign = -1; i++; continue }
-        val start = i
-        while (i < clean.length && clean[i] != '+' && clean[i] != '-') i++
-        val part = clean.substring(start, i)
-        if (part.isEmpty()) return null
-        tokens += sign to part
-        sign = 1
-    }
-    if (tokens.isEmpty()) return null
+internal fun evalAbacusCents(expr: String): Long? {
+    val clean = expr.trim()
+    if (clean.isEmpty() || clean.last() in "+-") return null
     var total = 0L
-    for ((s, part) in tokens) {
-        val normalized = when {
-            part == "." -> "0"
-            part.startsWith(".") -> "0$part"
-            part.endsWith(".") -> part.dropLast(1)
-            else -> part
-        }
-        val cents = Money.preview(normalized) ?: return null
+    var start = 0
+    var subtract = false
+    while (start < clean.length) {
+        val end = clean.indexOfAny(charArrayOf('+', '-'), start).let { if (it < 0) clean.length else it }
+        val cents = Money.preview(clean.substring(start, end).removeSuffix(".")) ?: return null
         total = try {
-            Math.addExact(total, if (s > 0) cents else -cents)
+            if (subtract) Math.subtractExact(total, cents) else Math.addExact(total, cents)
         } catch (_: ArithmeticException) {
             return null
         }
+        if (end == clean.length) break
+        subtract = clean[end] == '-'
+        start = end + 1
     }
-    return total.takeIf { it in 1L..999_999_999_99L }
+    return total.takeIf { it in 1L..MAX_CENTS }
 }
 
 private fun formatCentsCompact(cents: Long): String {
@@ -258,7 +248,9 @@ private fun appendAbacusKey(current: String, key: String): String {
     val validAccounts = remember(data.accounts, type) {
         data.accounts.filter { type == Direction.EXPENSE || !it.isCredit }
     }
-    val accountLabel = data.account(account)?.name ?: "账户待确认"
+    val accountLabel = data.account(account)?.let { selected ->
+        if (validAccounts.count { it.name == selected.name } > 1) data.accountCaption(selected) else selected.name
+    } ?: "账户待确认"
 
     val amtPop = remember { Animatable(1f) }
     val amtPopSpec = paperTween<Float>(160, easing = PaperMotion.Pop)
@@ -283,15 +275,11 @@ private fun appendAbacusKey(current: String, key: String): String {
         val bytes = image
         val raw = amount
         model.run({
-            val resolvedText = if ('+' in raw || '-' in raw) {
-                val cents = requireNotNull(evalAbacusCents(raw)) { "请先完善加减金额表达式，且结果须大于 0" }
-                Money.decimal(cents)
-            } else raw
+            val cents = requireNotNull(evalAbacusCents(raw)) { "请填写完整金额，计算结果须大于 0，且整数部分最多 9 位。" }
             val date = try { LocalDate.parse(day) } catch (e: DateTimeParseException) { throw IllegalArgumentException("日期格式应为 YYYY-MM-DD") }
             require(date.year in 1900..9999) { "日期超出支持范围" }
             val zone = ZoneId.systemDefault()
             val at = if (old?.day == day) old.occurredAt else date.atTime(LocalTime.now()).atZone(zone).toInstant().toEpochMilli()
-            val cents = Money.parse(resolvedText)
             model.store.atomic {
                 val target = newPreset?.let { model.store.resolveExpensePreset(book, it) }
                     ?: requireNotNull(chosen) { "请先选择一个可用分类" }
@@ -847,8 +835,27 @@ private fun appendAbacusKey(current: String, key: String): String {
         CloseButton(close, !model.busy)
     }
 
+    val formScroll = rememberScrollState()
+    val bottomEdge = remember(formScroll) {
+        object : NestedScrollConnection {
+            private var lastDragY = 0f
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) lastDragY = available.y
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                // A fast upward drag can reach the edge with a downward release velocity.
+                val reversedAtBottom = lastDragY < 0f && available.y > 0f &&
+                    formScroll.value > 0 && !formScroll.canScrollForward
+                lastDragY = 0f
+                return if (reversedAtBottom) Velocity(0f, available.y) else Velocity.Zero
+            }
+        }
+    }
     Column(
-        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+        Modifier.fillMaxWidth().weight(1f).nestedScroll(bottomEdge).verticalScroll(formScroll)
             .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

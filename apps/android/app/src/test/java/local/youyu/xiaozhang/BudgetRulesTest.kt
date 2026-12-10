@@ -9,6 +9,16 @@ class BudgetRulesTest {
     private val day = LocalDate.parse("2026-11-16")
     private val month = BudgetPeriod("nov", DAILY, BudgetCycle.MONTH, day.withDayOfMonth(1),
         day.withDayOfMonth(30), 300000, emptyMap())
+    @Test fun progressStaysWithinTheRingForOverspendingAndNetRefunds() {
+        val cent = month.copy(total = 1)
+        assertEquals(100, cent.usedPercent(30_000_000))
+        assertEquals(100, cent.usedPercent(Long.MAX_VALUE))
+        assertEquals(0, cent.usedPercent(Long.MIN_VALUE))
+        assertEquals(0, cent.usedPercent(0))
+        assertEquals(55, month.usedPercent(165000))
+        assertEquals(100, month.copy(total = MAX_CENTS).usedPercent(MAX_CENTS))
+    }
+
     @Test fun qa13NegativeNetRefundAndReferenceRounding() {
         val result = month.calculate(day, sequenceOf(
             NetSpend(day.minusDays(1), "food", 116280), NetSpend(day, "food", -3600)))

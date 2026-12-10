@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        (application as YouyuApplication).recognition.refreshAccess()
+        (application as YouyuApplication).recognition.foreground()
         local.youyu.xiaozhang.platform.PlanReminders.refresh(this)
         refreshReminderView()
     }

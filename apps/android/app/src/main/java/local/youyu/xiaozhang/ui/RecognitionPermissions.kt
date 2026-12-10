@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter
 import local.youyu.xiaozhang.platform.ListenerReconnect
 import local.youyu.xiaozhang.R
 import local.youyu.xiaozhang.store.PaymentSource
+import local.youyu.xiaozhang.store.WechatReceiptPage
 
 internal enum class PermissionSection(val title: String, val icon: Int, val reason: String) {
     Notification("通知识别", R.drawable.ic_fn_bell, "读取已选支付应用的新通知，提取交易金额和状态，用于自动记账或待核对。"),
@@ -54,7 +55,7 @@ internal fun permissionChecks(
     smsAccess: Boolean, overlayOn: Boolean, overlayAccess: Boolean,
 ) = listOf(
     PermissionCheck(PermissionSection.Notification, enabled && FORMAL_PAYMENT_SOURCES.any { it in sources }, access, connected),
-    PermissionCheck(PermissionSection.Accessibility, enabled && receiptPages && FORMAL_PAYMENT_SOURCES.any { it in sources }, pageAccess, pageConnected),
+    PermissionCheck(PermissionSection.Accessibility, enabled && receiptPages && WechatReceiptPage.source in sources, pageAccess, pageConnected),
     PermissionCheck(PermissionSection.Sms, enabled && smsOn, smsAccess),
     PermissionCheck(PermissionSection.Overlay, enabled && overlayOn, overlayAccess),
 )
@@ -127,7 +128,7 @@ internal fun List<PermissionCheck>.summary(): Pair<String, Boolean> {
                 }
                 val status = when {
                     !enabled -> "总开关已关闭"
-                    section == PermissionSection.Accessibility && pagesOn && FORMAL_PAYMENT_SOURCES.none { it in sources } -> "待选来源"
+                    section == PermissionSection.Accessibility && pagesOn && WechatReceiptPage.source !in sources -> "待选来源"
                     !check.needed -> "未启用"
                     check.connected == null && check.ready -> "已就绪"
                     else -> check.systemStatus
@@ -157,8 +158,8 @@ internal fun List<PermissionCheck>.summary(): Pair<String, Boolean> {
                                 Note("已启用来源 · " + names.ifEmpty { "尚未选择" })
                             }
                             PermissionSection.Accessibility -> {
-                                val names = FORMAL_PAYMENT_SOURCES.filter { it in sources }.joinToString("、") { it.title }
-                                Note("已启用来源 · " + names.ifEmpty { "尚未选择" })
+                                val source = WechatReceiptPage.source
+                                Note("支持的页面 · ${source.title}转账收款详情（${if (source in sources) "来源已启用" else "来源未启用"}）")
                                 SwitchRow("自动记录支付页面", pagesOn, onTogglePages)
                             }
                             PermissionSection.Sms -> SwitchRow("记录银行动账短信", smsOn, onToggleSms)
@@ -172,10 +173,14 @@ internal fun List<PermissionCheck>.summary(): Pair<String, Boolean> {
                             when (reconnect) {
                                 ListenerReconnect.Requested -> Note("已请求系统重新连接，等待服务响应。")
                                 ListenerReconnect.Refreshing -> Note("正在刷新通知监听服务…")
-                                ListenerReconnect.TimedOut -> Note("系统尚未连接，可重试或查看系统设置。")
+                                ListenerReconnect.TimedOut -> Note("系统仍未连接。可点「查看系统设置」，将本应用的通知使用权关闭再开启，返回后点「重新连接」。")
                                 ListenerReconnect.Refused -> Note("系统未接受重连请求，请查看系统设置。")
                                 ListenerReconnect.Idle -> Unit
                             }
+                        }
+                        if (section == PermissionSection.Accessibility && check.needed && !check.ready) {
+                            Note(if (check.granted) "服务已授权，正在等待系统连接。若一直没有连接，可在系统无障碍设置中关闭再开启本服务。"
+                                else "请在系统无障碍设置中开启本服务。若在清理后台或重启后反复关闭，可检查手机的应用启动管理。")
                         }
                         val openSystemSettings = when (section) {
                             PermissionSection.Notification -> onOpenNotifSettings

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
 import local.youyu.xiaozhang.R
 import local.youyu.xiaozhang.YouyuApplication
 import local.youyu.xiaozhang.store.*
@@ -194,7 +195,7 @@ internal class ProfileLinks(
                 }
                 Spacer(Modifier.height(14.dp))
                 Column {
-                    Text("加密备份迁移", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.backup_page_title), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("独立口令 · 安全还原点", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp)
                 }
             }

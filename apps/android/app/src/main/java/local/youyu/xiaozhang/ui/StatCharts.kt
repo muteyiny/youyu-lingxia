@@ -198,10 +198,24 @@ private fun pct(value: Long, total: Long) =
     ) {
         ChartHead(
             if (showDonut || sorted.isEmpty()) "分类占比（点）扇形图" else "分类净额",
-            if (sorted.isEmpty()) "暂无数据" else "收入 ${Money.display(totals.income)} · ${sorted.size} 类",
+            "${sorted.size} 个分类",
         )
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max).semantics(mergeDescendants = true) {}) {
+                Text("本期净支出", style = PaperType.note, color = p.ink2)
+                Text(Money.display(totals.net), Modifier.fillMaxWidth(), style = PaperType.statNum, color = p.ink)
+            }
+            Column(Modifier.width(IntrinsicSize.Max).semantics(mergeDescendants = true) {}) {
+                Text("本期收入", style = PaperType.note, color = p.ink2)
+                Text(Money.display(totals.income), Modifier.fillMaxWidth(), style = PaperType.statNum, color = p.sageDeep)
+            }
+        }
         if (sorted.isEmpty()) {
-            PaperEmpty("该期间还没有支出", "保存支出或退款后，环图与占比会按实际金额计算。")
+            PaperEmpty("本期没有支出或退款", "保存支出或退款后，环图与占比会按实际金额计算。")
         } else if (showDonut) {
             val reduced = reducedMotion()
             val reveal = remember(totals) { Animatable(if (reduced) 1f else 0f) }
@@ -482,7 +496,7 @@ internal fun monthTrend(month: YearMonth, rows: List<LedgerDb.Revision>): List<T
 
     FusionCard {
         ChartHead("收支趋势（点）柱形图", "● 顶圆点=收入")
-        if (points.isEmpty() || points.all { it.net == 0L && it.income == 0L }) {
+        if (points.isEmpty() || points.all { it.net == 0L && it.income == 0L && it.refunded == 0L }) {
             PaperEmpty("该期间暂无趋势数据", "记入收支或退款后，柱形图将自动绘制。")
             return@FusionCard
         }
@@ -510,6 +524,8 @@ internal fun monthTrend(month: YearMonth, rows: List<LedgerDb.Revision>): List<T
                 Text("收入 ${Money.display(active.income)}", color = f.income, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
+
+        if (active.refunded > 0) Note("支出 ${Money.display(Math.addExact(active.net, active.refunded))} · 退款 ${Money.display(active.refunded)}")
 
         val measurer = rememberTextMeasurer()
         val tickStyle = PaperType.caption.copy(fontSize = 10.sp, color = p.ink3)

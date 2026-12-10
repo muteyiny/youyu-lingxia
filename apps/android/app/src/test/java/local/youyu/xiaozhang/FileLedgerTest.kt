@@ -42,6 +42,15 @@ class FileLedgerTest {
         db.confirmImport(id,f,choices,p);return p
     }
     private fun state()=LedgerBackup.manifest(db).apply {remove("createdAt")}.toString()
+    @Test fun ambiguousOptionalColumnsCannotHideASecondFee() {
+        val required = "交易时间,交易类型,交易对方,收/支,金额(元),支付方式,当前状态,交易单号"
+        for (columns in listOf("手续费（元）,手续费(元)", "商品,商品说明", "备注,备注")) {
+            val input = "$required,$columns\n2026-12-01 12:00:00,信用卡还款,银行,支出,120,现金,还款成功,TEST-1234,0,3"
+            val error = assertThrows(IllegalArgumentException::class.java) { StatementReader.read(input.toByteArray()) }
+            assertTrue(error.message.orEmpty().contains("重复"))
+        }
+    }
+
     @Test fun sourcesPreciseAmountsMalformedAndXlsx() {
         val wx=file("微信虚构账单.csv")
         assertEquals(listOf(5000L,1230L,1230L),wx.entries.map {it.cents})

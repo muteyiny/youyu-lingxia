@@ -51,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import local.youyu.xiaozhang.R
 import local.youyu.xiaozhang.YouyuApplication
+import local.youyu.xiaozhang.platform.InstalledVersion
 import local.youyu.xiaozhang.platform.PaymentCapture
 import local.youyu.xiaozhang.platform.sendSample
 import local.youyu.xiaozhang.store.*
@@ -100,7 +101,7 @@ internal fun computeWechatPageChannel(
 ): ChannelStatus = when {
     !enabled -> ChannelStatus(ChannelCode.OFF, "已关闭", "识别总开关未开启")
     !receiptPages -> ChannelStatus(ChannelCode.OFF, "已关闭", "无障碍页面采集未开启")
-    FORMAL_PAYMENT_SOURCES.none { it in sources } -> ChannelStatus(ChannelCode.NO_SOURCE, "来源未启用", "请先启用至少一类支付来源")
+    WechatReceiptPage.source !in sources -> ChannelStatus(ChannelCode.NO_SOURCE, "来源未启用", "请先启用${WechatReceiptPage.source.title}来源")
     !pageAccess -> ChannelStatus(ChannelCode.NO_PERM, "待授权", "未开启无障碍页面采集服务")
     !pageConnected -> ChannelStatus(ChannelCode.WAIT_CONN, "已授权 · 未连接", "等待无障碍服务连接")
     else -> ChannelStatus(ChannelCode.CONNECTED, "已连接", "可辅助读取支付与收款详情页")
@@ -229,6 +230,7 @@ private enum class EcoRoute { Main, Queue, Sources, Permissions, Diagnostics }
     val context = LocalContext.current
     val app = context.applicationContext as YouyuApplication
     val capture = app.recognition
+    val versionName = remember(context) { InstalledVersion.read(context).name }
     val uiPrefs = LocalUiPreferences.current
     val options by capture.options.collectAsState()
     val access by capture.access.collectAsState()
@@ -342,7 +344,7 @@ private enum class EcoRoute { Main, Queue, Sources, Permissions, Diagnostics }
         onSwipeProgress = { frac -> if (route == EcoRoute.Main) onSwipeProgress(frac) else onSwipeProgress(0f) },
         trailing = {
             when (route) {
-                EcoRoute.Main -> Text("v1.0.0", color = paperColors.ink3, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                EcoRoute.Main -> Text("v$versionName", color = paperColors.ink3, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 EcoRoute.Queue -> Text(
                     if (queuePendingOnly) pendingTotal?.let { "$it 笔" } ?: readStatus else allObsCount?.let { "$it 条" } ?: readStatus,
                     color = fusionColors.accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
@@ -519,7 +521,8 @@ private enum class EcoRoute { Main, Queue, Sources, Permissions, Diagnostics }
                                 }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     DepChip(if (options.enabled) "总开关已开" else "需开总开关", options.enabled)
-                                    DepChip(if (formalEnabledCount > 0) "支付来源已开" else "需开支付来源", formalEnabledCount > 0)
+                                    val sourceEnabled = WechatReceiptPage.source in options.sources
+                                    DepChip(if (sourceEnabled) "支持的来源已开" else "需开启${WechatReceiptPage.source.title}", sourceEnabled)
                                     DepChip(
                                         when {
                                             pageAccess && pageConnected -> "无障碍已连接"

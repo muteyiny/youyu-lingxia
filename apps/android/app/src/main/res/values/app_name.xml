@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">有余灵匣</string>
+    <string name="backup_page_title">加密备份迁移</string>
 </resources>

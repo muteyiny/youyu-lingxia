@@ -14,6 +14,9 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import org.junit.Rule
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.FutureTask
@@ -46,6 +49,7 @@ class VaultWindowShadow : ShadowActivity() {
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VaultPrivacyTest {
+    @get:Rule val compose = createEmptyComposeRule()
     private val app get() = RuntimeEnvironment.getApplication() as PrivacyHostApp
     private val clips get() = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private fun random()=UUID.randomUUID().toString()
@@ -208,10 +212,13 @@ class VaultPrivacyTest {
         p.click("复制密码")
         p.control.windowFocusChanged(false).pause().stop().destroy()
         app.tick+=30_000
-        val home=Robolectric.buildActivity(MainActivity::class.java).setup().windowFocusChanged(true)
         try {
-            shadowOf(Looper.getMainLooper()).idle()
-            assertFalse(clips.hasPrimaryClip())
-        } finally {home.pause().stop().destroy();app.ledger.db.close()}
+            assertTrue(clips.hasPrimaryClip())
+            ActivityScenario.launch(MainActivity::class.java).use { home ->
+                home.onActivity { it.onWindowFocusChanged(true) }
+                compose.waitForIdle()
+                assertFalse(clips.hasPrimaryClip())
+            }
+        } finally {app.ledger.db.close()}
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import local.youyu.xiaozhang.R
 import java.io.IOException
 import java.time.LocalDate
 import local.youyu.xiaozhang.store.*
@@ -43,7 +45,7 @@ import local.youyu.xiaozhang.store.*
             }
         }
         Note("UTF-8 CSV。收入及退款为正，消费及实付费用为负，自有转账和还款本金单列。日期含首尾。")
-        Note("CSV 用于阅读和核对；迁移全部数据请使用「备份与恢复」。")
+        Note("CSV 用于阅读和核对。迁移全部数据请到「我的 → ${stringResource(R.string.backup_page_title)}」。")
         if(status.isNotEmpty()) Text(status)
     }
 }

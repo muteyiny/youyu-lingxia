@@ -46,6 +46,25 @@ class P75DailyChartTest : FileUiActions() {
         TrendLines(remember(month) { points(month) }, selected, { selected = it })
     }
 
+    @Test fun crossYearRangeRetainsOffsettingExpenseAndRefund() {
+        val end = java.time.LocalDate.of(2027, 1, 1)
+        val start = end.minusDays(1)
+        assertEquals("12.31–1.1", statRangeLabel(start, end))
+        assertEquals("1.1–5", statRangeLabel(end, end.plusDays(4)))
+        assertEquals("1.1–2.1", statRangeLabel(end, end.plusMonths(1)))
+        fun row(type: Direction) = LedgerDb.Revision().apply {
+            day = end.toString(); direction = type.name; categoryId = "测试"; cents = 1200
+        }
+        val points = rangeTrend(listOf(row(Direction.EXPENSE), row(Direction.REFUND)), start, end)
+        assertEquals(0L, points.last().net)
+        assertEquals(1200L, points.last().refunded)
+        ActivityScenario.launch(MainActivity::class.java).use { scene ->
+            scene.onActivity { activity -> activity.setContent { PaperTheme(false) { TrendBars("跨年", points) } } }
+            ui.onNodeWithText("支出 ¥12.00 · 退款 ¥12.00").assertIsDisplayed()
+            ui.onNodeWithText("该期间暂无趋势数据").assertDoesNotExist()
+        }
+    }
+
     @Test fun allMonthLengthsAndAccessibleDailyAmounts() {
         val date = mutableStateOf(YearMonth.of(2025,2))
         val width = mutableIntStateOf(320)

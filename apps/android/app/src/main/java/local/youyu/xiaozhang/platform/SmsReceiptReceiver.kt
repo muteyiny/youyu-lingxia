@@ -5,11 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import local.youyu.xiaozhang.YouyuApplication
+import local.youyu.xiaozhang.store.SmsReceiptParser
 
 /**
  * 本地银行动账短信广播接收器：
  * - Manifest 声明 android:permission="android.permission.BROADCAST_SMS"，仅接受系统短信服务投递；
- * - 自动按发件人拼接长短信（多 PDU），交由 PaymentCapture.receivedSms 离线解析；
+ * - 按发件人拼接长短信（多 PDU），离线解析后把匹配结果交给 PaymentCapture 持久化；
  * - 原始短信正文绝不写入磁盘或日志。
  */
 class SmsReceiptReceiver : BroadcastReceiver() {
@@ -28,11 +29,11 @@ class SmsReceiptReceiver : BroadcastReceiver() {
             val entry = grouped.getOrPut(sender) { StringBuilder() to ts }
             entry.first.append(body)
         }
-        for ((sender, payload) in grouped) {
-            val fullBody = payload.first.toString()
-            if (fullBody.isNotBlank()) {
-                app.recognition.receivedSms(sender, fullBody, payload.second)
-            }
+        val deliveries = grouped.mapNotNull { (sender, payload) ->
+            SmsReceiptParser.parseToDelivery(sender, payload.first.toString(), payload.second)
         }
+        if (deliveries.isEmpty()) return
+        val pending = goAsync()
+        app.recognition.receivedSms(deliveries, pending::finish)
     }
 }

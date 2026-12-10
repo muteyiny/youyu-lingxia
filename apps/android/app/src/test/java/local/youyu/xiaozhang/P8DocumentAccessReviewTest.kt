@@ -48,13 +48,16 @@ class P8DocumentAccessReviewTest {
             app.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
         Robolectric.setupContentProvider(RevokedBackupDocument::class.java, "p8.revoked")
         ActivityScenario.launch(MainActivity::class.java).use { scene ->
-            waitText("资金账户")
+            waitText("我的")
             val id = onDisk { app.ledger.saveAccount(null, "测试接收端", "现金", "", 12_345) }
             ui.onNode(hasText("我的") and isSelectable()).performClick()
-            ui.onNodeWithText("备份与恢复").performScrollTo().performClick()
+            ui.onNodeWithText("加密备份迁移").performScrollTo().performClick()
             waitText("导出加密备份")
             for ((label, action) in listOf("选择备份并试恢复" to Intent.ACTION_OPEN_DOCUMENT, "导出加密备份" to Intent.ACTION_CREATE_DOCUMENT)) {
-                ui.onNode(hasText("独立备份密码（至少 8 位）") and hasSetTextAction())
+                val restoring = action == Intent.ACTION_OPEN_DOCUMENT
+                ui.onNodeWithText(if (restoring) "恢复与迁移" else "加密导出").performScrollTo().performClick()
+                val field = if (restoring) "输入该备份的独立密码（至少 8 位）" else "独立备份密码（至少 8 位）"
+                ui.onNode(hasText(field) and hasSetTextAction())
                     .performScrollTo().performTextReplacement(UUID.randomUUID().toString())
                 ui.onNodeWithText(label).performScrollTo().performClick()
                 ui.waitUntil(30_000) {

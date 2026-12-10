@@ -41,10 +41,10 @@ class P75MonthlySummaryTest : FileUiActions() {
         assertFalse("monthly $label $value clipped, layout=${layout.size}",layout.hasVisualOverflow)
         assertEquals("fixture amounts fit one complete line",1,layout.lineCount)
         assertEquals(layout.layoutInput.text.length,layout.getLineEnd(0,visibleEnd=true))
-        val ink=horizontalInkMargins(scene,bounds,(if(label=="收入") LightPaper.sageDeep else LightPaper.ink).toArgb())
+        val ink=horizontalInkMargins(scene,bounds,(if(label=="本期收入") LightPaper.sageDeep else LightPaper.ink).toArgb())
         assertTrue("missing or clipped amount ink: $label $value margins=$ink",ink.first>=0 && ink.second>0)
         println("cell=$label value=${Money.display(value)} layout=${layout.size} inkMargins=$ink")
-        // The daily chart's legend also contains 收入. Select the label sharing this amount.
+        // Select the period label next to the measured value, independent of the trend chart.
         return ui.onNode(hasText(label) and hasAnySibling(hasText(Money.display(value))),useUnmergedTree=true).fetchSemanticsNode().positionInRoot.y
     }
 
@@ -69,9 +69,9 @@ class P75MonthlySummaryTest : FileUiActions() {
                     assertEquals(MAX_CENTS,periodTotals(store.view().entries).net)
                 }) {done.countDown()} }
                 ui.waitUntil(20000){ui.waitForIdle();assertNull(model.error);done.count==0L}
-                waitFor("本月快照");tab("统计");waitFor("分类排行")
-                val netY=readCell(scene,"净支出（支出 − 退款）",MAX_CENTS)
-                val incomeY=readCell(scene,"收入",0)
+                tab("统计");waitFor("本期净支出")
+                val netY=readCell(scene,"本期净支出",MAX_CENTS)
+                val incomeY=readCell(scene,"本期收入",0)
                 assertTrue(incomeY>netY)
                 writeStatsImage(scene,"monthly-320-135-fixed")
                 println("real 320/1.35 rows=$netY,$incomeY actual=${Money.display(MAX_CENTS)}")
@@ -94,7 +94,7 @@ class P75MonthlySummaryTest : FileUiActions() {
                     PaperTheme(false) { Box(Modifier.fillMaxSize()) { Box(Modifier.width(size.intValue.dp)) {
                         val (net,income)=amounts.value
                         val rows=buildList {
-                            add(row(if(net<0)Direction.REFUND else Direction.EXPENSE,kotlin.math.abs(net)))
+                            if (net != 0L) add(row(if(net<0)Direction.REFUND else Direction.EXPENSE,kotlin.math.abs(net)))
                             if(income>0) add(row(Direction.INCOME,income))
                         }
                         LedgerStats(data,rows,false,book.name,{},{},{})
@@ -102,10 +102,10 @@ class P75MonthlySummaryTest : FileUiActions() {
                 }
             } }
             for(w in listOf(320,390,430)) for(font in listOf(1f,1.35f)) {
-                for((net,income) in listOf(5000L to 2000L,MAX_CENTS to 0L,5000L to MAX_CENTS,-MAX_CENTS to 2000L)) {
+                for((net,income) in listOf(5000L to 2000L,MAX_CENTS to 0L,5000L to MAX_CENTS,-MAX_CENTS to 2000L,0L to 12345L)) {
                     ui.runOnIdle {size.intValue=w;scale.floatValue=font;amounts.value=net to income}
-                    val netY=readCell(scene,"净支出（支出 − 退款）",net)
-                    val incomeY=readCell(scene,"收入",income)
+                    val netY=readCell(scene,"本期净支出",net)
+                    val incomeY=readCell(scene,"本期收入",income)
                     if(net==5000L && income==2000L) assertEquals(netY,incomeY,1f)
                     println("width=$w scale=$font net=$net income=$income row=${if(netY==incomeY) "horizontal" else "stacked"}")
                 }
