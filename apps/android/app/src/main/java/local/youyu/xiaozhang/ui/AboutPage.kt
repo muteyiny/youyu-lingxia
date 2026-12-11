@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
     FusionCard(Modifier.fusionStagger(1)) {
         Text("关于有余灵匣与数据隐私", color = paperColors.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Note("有余灵匣帮助你记账、安排每日计划，并在独立的加密密码库中保存登录信息。这些功能都可离线使用。")
-        Note("账本、计划和密码库保存在设备上。只有你点击「检查更新」或「重试」时，应用才会向 GitHub 查询公开发行信息。查询不包含账单、密码或设备标识；打开项目链接时会交给系统浏览器。")
+        Note("账本、计划和密码库保存在设备上。点击「检查更新」时会向 GitHub 查询正式版本，选择下载后才获取安装包和校验文件。请求不包含账单、密码或设备标识。安装由你在系统界面确认。")
     }
 
     FusionCard(Modifier.fusionStagger(2)) {

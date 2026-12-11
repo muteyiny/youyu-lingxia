@@ -11,8 +11,8 @@ android {
         applicationId 'youyu.lingxia'
         minSdk 26
         targetSdk 36
-        versionCode 64
-        versionName '1.0.1'
+        versionCode 65
+        versionName '1.0.2'
         javaCompileOptions.annotationProcessorOptions.arguments += ['room.schemaLocation': file('schemas').absolutePath]
     }
     def localDebugStore = rootProject.file('../../.local/android-user/debug.keystore')

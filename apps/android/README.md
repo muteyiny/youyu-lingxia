@@ -6,7 +6,7 @@
 
 | 项目 | 锁定版本 / 规格 |
 |---|---|
-| 应用包名与版本 | `youyu.lingxia` · `versionName 1.0.1` (`versionCode 64`) |
+| 应用包名与版本 | `youyu.lingxia` · `versionName 1.0.2` (`versionCode 65`) |
 | Gradle / AGP | Gradle Wrapper `9.9.1` · Android Gradle Plugin `9.2.1` |
 | JDK / 字节码目标 | JDK 17+（编译字节码目标 JVM 17） |
 | Kotlin / Compose | Kotlin `2.2.10` · Compose BOM `2025.10.01` · Material 3 `1.4.0` |

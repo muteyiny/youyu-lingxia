@@ -180,7 +180,7 @@ internal fun List<PermissionCheck>.summary(): Pair<String, Boolean> {
                         }
                         if (section == PermissionSection.Accessibility && check.needed && !check.ready) {
                             Note(if (check.granted) "服务已授权，正在等待系统连接。若一直没有连接，可在系统无障碍设置中关闭再开启本服务。"
-                                else "请在系统无障碍设置中开启本服务。若在清理后台或重启后反复关闭，可检查手机的应用启动管理。")
+                                else "请开启「有余灵匣」的无障碍服务。")
                         }
                         val openSystemSettings = when (section) {
                             PermissionSection.Notification -> onOpenNotifSettings
@@ -204,8 +204,13 @@ internal fun List<PermissionCheck>.summary(): Pair<String, Boolean> {
                                 DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(Instant.ofEpochMilli(revoked).atZone(ZoneId.systemDefault())))
                         }
                         feedback[section]?.let { Note(it) }
-                        var explanation by rememberSaveable(section) { mutableStateOf(false) }
-                        PermissionReason("为什么需要此权限？", explanation, { explanation = !explanation }, section.reason)
+                        PermissionReason("为什么需要此权限？", section.reason)
+                        if (section == PermissionSection.Accessibility) {
+                            PermissionReason(
+                                "无障碍服务自动关闭怎么办？",
+                                "在「应用启动管理」中找到「有余灵匣」，关闭「自动管理」，再打开「允许自启动」「允许关联启动」和「允许后台活动」。",
+                            )
+                        }
                     }
                 }
                 if (index < checks.lastIndex) HorizontalDivider(color = p.line)
@@ -214,17 +219,18 @@ internal fun List<PermissionCheck>.summary(): Pair<String, Boolean> {
     }
 }
 
-@Composable private fun PermissionReason(title: String, expanded: Boolean, onToggle: () -> Unit, body: String) {
+@Composable private fun PermissionReason(title: String, body: String) {
+    var expanded by rememberSaveable(title) { mutableStateOf(false) }
     val rot by animateFloatAsState(if (expanded) 90f else 0f, paperTween(220, easing = PaperMotion.Ease), label = "tutChev")
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle)
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }
                 .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
                 .heightIn(min = 48.dp).padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painterResource(R.drawable.ic_fn_chev_right), null,
                     Modifier.size(14.dp).graphicsLayer { rotationZ = rot },

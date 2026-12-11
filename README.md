@@ -64,7 +64,8 @@
 
 | 权限 / 系统服务 | 授权或启用方式 | 触发时机与用途边界 |
 |---|---|---|
-| `INTERNET` | 安装时自动授予 | 仅当用户在「设置 → 检查更新」中点击检查或重试时，才通过 HTTPS 查询本仓库的最新正式版。应用启动和日常记账均不会触发查询，查询时不发送个人数据或设备标识。 |
+| `INTERNET` | 安装时自动授予 | 点击「设置 → 检查更新」后通过 HTTPS 查询 GitHub 正式版。选择「下载更新」后才下载对应的校验文件和安装包。请求不包含个人数据或设备标识。 |
+| `REQUEST_INSTALL_PACKAGES` | 用户按需授权 | 校验通过后，可允许有余灵匣请求安装更新，最终由系统显示安装确认。 |
 | 通知使用权 (`NotificationListenerService`) | 可选 | 仅在开启自动记账通知通道后，于本机提取四类正式支付渠道的动账通知生成待核对记录（保留 30 天，不上传） |
 | 无障碍服务 (`AccessibilityService`) | 可选 | 仅用于独立可选的「页面采集」通道，在用户主动打开已支持的支付或收款详情页时辅助提取账单信息，不读取其他屏幕内容 |
 | `RECEIVE_SMS` | 可选 | 仅在开启银行短信识别后，于本机离线解析银行动账短信；强过滤验证码与私人短信，原始短信正文不落盘 |
@@ -85,7 +86,7 @@
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\youyu-lingxia-v1.0.1.apk -Algorithm SHA256
+Get-FileHash .\youyu-lingxia-v1.0.2.apk -Algorithm SHA256
 ```
 
 ```bash

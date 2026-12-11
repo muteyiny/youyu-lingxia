@@ -59,7 +59,7 @@ class ManualReleaseTest {
         }
         val newer = request(200, """{"tag_name":"v1.0.1","body":"修复提醒","html_url":"https://example.invalid"}""")
         assertEquals("发现新版本", newer.title)
-        assertEquals("$RELEASES_PAGE/tag/v1.0.1", newer.page)
+        assertNull(newer.update)
         assertEquals("未找到公开正式版", request(404).title)
         assertTrue(request(403, rate = "0").detail.contains("频率"))
         assertTrue(request(500).retry)
@@ -74,7 +74,13 @@ class ManualReleaseTest {
         val first = CompletableDeferred<ReleaseResult>()
         ActivityScenario.launch(MainActivity::class.java).use { scene ->
             scene.onActivity { a -> a.setContent { PaperTheme(false) {
-                ManualUpdateRow(installed) { calls++; if (calls == 1) first.await() else compare("v1.0.1", "修复提醒") }
+                ManualUpdateRow(installed) {
+                    when (++calls) {
+                        1 -> first.await()
+                        2 -> compare("v1.0.1", "修复提醒")
+                        else -> compare("v1.0.0", "versionCode: 63")
+                    }
+                }
             } } }
             ui.waitForIdle()
             assertEquals(0, calls)
@@ -84,12 +90,22 @@ class ManualReleaseTest {
             ui.onNodeWithText("（63）", substring = true).assertDoesNotExist()
             assertEquals(1, calls)
             first.complete(ReleaseResult("暂时无法检查", "请稍后再试。", retry = true))
+            ui.onNodeWithText("暂时无法检查").assertExists()
+            ui.onNodeWithText("发行页", substring = true).assertDoesNotExist()
             ui.onNodeWithText("重试").performClick()
             ui.onNodeWithText("发现新版本").assertExists()
             ui.onNodeWithText("修复提醒").assertExists()
+            ui.onNodeWithText("发行页", substring = true).assertDoesNotExist()
+            ui.onNodeWithText("下载更新").assertDoesNotExist()
             assertEquals(2, calls)
             ui.onNodeWithText("关闭").performClick()
             ui.onNodeWithText("发现新版本").assertDoesNotExist()
+            ui.onNodeWithText("检查更新").performClick()
+            ui.onNodeWithText("已是最新正式版").assertExists()
+            ui.onNodeWithText("发行页", substring = true).assertDoesNotExist()
+            ui.onNodeWithText("重试").assertDoesNotExist()
+            ui.onNodeWithText("关闭").performClick()
+            ui.onNodeWithText("已是最新正式版").assertDoesNotExist()
         }
     }
 }

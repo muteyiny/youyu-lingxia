@@ -206,7 +206,15 @@ class RecognitionConnectionTest {
             ui.onNodeWithText("已请求系统重新连接，等待服务响应。").assertDoesNotExist()
             RebindProbe.requested = null
             assertFalse(capture.requestNotificationReconnect())
+            val help = "无障碍服务自动关闭怎么办？"
+            ui.onNodeWithText(help).assertDoesNotExist()
             tap("页面采集")
+            tap(help)
+            ui.onNodeWithText("应用启动管理", substring = true).performScrollTo().assertIsDisplayed()
+            tap("为什么需要此权限？")
+            ui.onNodeWithText("通知有时缺少完整账单详情", substring = true).assertExists()
+            tap(help)
+            ui.onNodeWithText("应用启动管理", substring = true).assertDoesNotExist()
             ui.onNodeWithText("选择微信来源").assertDoesNotExist()
             back()
             tap("监听来源")
